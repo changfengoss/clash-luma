@@ -3,13 +3,14 @@ from hashlib import sha256
 from pathlib import Path
 import plistlib
 import re
-from zipfile import ZipFile
+from zipfile import ZipFile, ZipInfo
 
 
 def source_inputs(root):
     # Work from a source allowlist. Never bundle build directories or private data.
     sources = [root / f for f in (
         ".gitignore", ".gitattributes", ".github/PULL_REQUEST_TEMPLATE.md",
+        ".github/workflows/build.yml", ".github/workflows/release.yml",
         ".github/ISSUE_TEMPLATE/bug.md", ".github/ISSUE_TEMPLATE/feature.md",
         "go.mod", "go.sum", "README.md", "LICENSE", "release.json", "RELEASE.md",
         "GUIDE.md", "SECURITY.md", "CONTRIBUTING.md", "OPEN_SOURCE.md",
@@ -45,6 +46,20 @@ def source_inputs(root):
     sources.append(root / "internal/release/verify.pub")
     return sources
 
+
+def write_source(root, paths, archive):
+    """Keep source bytes identical across checkouts, machines and build jobs."""
+    # Store rather than deflate so different zlib versions give the same digest.
+    with ZipFile(archive, "w") as z:
+        for path in sorted(paths, key=lambda item: item.relative_to(root).as_posix()):
+            info = ZipInfo("Luma/" + path.relative_to(root).as_posix())
+            info.create_system = 3
+            mode = 0o755 if path.suffix in (".sh", ".command") else 0o644
+            info.external_attr = (0o100000 | mode) << 16
+            z.writestr(info, path.read_bytes())
+
+
+LINUX = ("Linux-x64.deb", "Linux-x64.tar.gz")
 DESKTOP = {
     "windows": ("Windows-x64.zip", "Windows-x64-Setup.exe"),
     "macos": ("macOS-universal.zip", "macOS-universal.dmg"),
@@ -101,12 +116,7 @@ def verify_source(root, archive):
             check(not path.is_symlink() and path.read_bytes() == z.read(name), "Source differs: " + name)
 
 
-def verify_stage(root, directory, meta):
-    check(not (directory / "latest.json").exists(), "Staging must not contain a live update feed")
-    sums = verify_sums(directory, filenames(meta, STAGING))
-    prefix = f"Luma-{meta['version']}-"
-    source = directory / (prefix + "source.zip")
-    verify_source(root, source)
+def verify_desktop_archives(root, directory, prefix, source):
     resources = {p.name: p.read_bytes() for p in (root / "cmd/luma/ui").iterdir() if p.is_file()}
     for target, (archive, _) in DESKTOP.items():
         with ZipFile(directory / (prefix + archive)) as z:
@@ -121,6 +131,16 @@ def verify_stage(root, directory, meta):
             for name, value in resources.items():
                 check(value in binary, f"{target} stale UI {name}")
             check((root / "internal/release/verify.pub").read_bytes() in binary, "Stale desktop update key")
+
+
+def verify_stage(root, directory, meta):
+    check(not (directory / "latest.json").exists(), "Staging must not contain a live update feed")
+    sums = verify_sums(directory, filenames(meta, STAGING))
+    prefix = f"Luma-{meta['version']}-"
+    source = directory / (prefix + "source.zip")
+    verify_source(root, source)
+    verify_desktop_archives(root, directory, prefix, source)
+    resources = {p.name: p.read_bytes() for p in (root / "cmd/luma/ui").iterdir() if p.is_file()}
     for suffix in (*APKS, BUNDLE):
         with ZipFile(directory / (prefix + suffix)) as z:
             folder = "base/assets/" if suffix == BUNDLE else "assets/"

@@ -664,7 +664,7 @@ function show(s, sample = false) {
         ? '已为 ' + count + ' 份订阅开启 · 仅在 Luma 运行时更新'
         : '前往订阅管理，按订阅设置更新间隔',
     )
-    text('buildInfo', '1.1.0-beta.27 (44) · mihomo ' + s.version)
+    text('buildInfo', '1.1.0-beta.28 (45) · mihomo ' + s.version)
   }
   if (!limited || (ios && !single && page === 'streams')) loadActivity()
   if (profileMenu.open && (page !== 'config' || single || editing || (limited && live)))

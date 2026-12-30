@@ -27,7 +27,7 @@ import (
 	"time"
 )
 
-const Version = "1.1.0-beta.27"
+const Version = "1.1.0-beta.28"
 const sizeLimit = 256 << 20
 
 //go:embed verify.pub

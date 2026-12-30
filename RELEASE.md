@@ -1,6 +1,48 @@
 # Luma 发行操作指南
 
-本轮从 1.1.0-beta.26（43）升级到 1.1.0-beta.27（44）。Beta 27 仅公开源码，不发布安装包或商店版本。内部包用于验证安装流程、升级兼容性和商店材料。平台签名、真机验收、公开分发分别进行。下列脚本不会上传商店或发布更新。macOS 公证命令会向 Apple 提交应用和磁盘映像，Windows 时间戳命令会联系时间戳服务。
+本轮从 1.1.0-beta.27（44）升级到 1.1.0-beta.28（45）。本次仅运行构建和测试。内测包、正式签名、商店审核和公开下载分别管理。公证和时间戳会联系对应服务，GitHub 写入仅在下述手动操作中发生。
+
+## Beta 28 · GitHub Actions
+
+### 日常构建
+
+主分支推送和面向 main 的 PR 自动运行 [Build and test](.github/workflows/build.yml)。也可在 [Actions 页面](https://github.com/changfengoss/clash-luma/actions/workflows/build.yml) 选择 main 后点击 Run workflow。工作流只读仓库，不接收发布证书。普通推送、PR、标签及发布检查均不会上传安装包。标签本身不会触发工作流。
+
+| 任务 | 本地或运行器上的检查 |
+| --- | --- |
+| 源码与测试 | 版本、暂存文件清单、Go 模块、依赖许可和内核补丁、竞态检测、发布回归和离线演练 |
+| Windows | 原生 x64 编译和桌面测试。安装向导和 ZIP 在桌面打包任务中生成 |
+| macOS | Intel 与 Apple 芯片通用版本、临时签名、ZIP、DMG、Windows x64 ZIP 和 NSIS 安装向导 |
+| Linux | x64 可执行文件、systemd 单元、tar.gz、DEB 与包内文件核验 |
+| Android | 一次构建三个 ABI，复用同一份 AAR，检查调试 APK、隔离测试 APK、未签名 Play AAB 和两种线路策略 |
+| iOS | 未签名设备构建，检查主应用、Packet Tunnel、小组件、本地化和隐私资源。不生成可安装 IPA |
+
+如确需临时下载，**仅在主分支手动构建**时选中 `keep_packages`。成功的打包任务分别将自己的 `build/ci` 目录保存到 Actions，保留三天。公开仓库的制品可被有读取权限的用户下载。请在分享前确认每个任务的状态。APK 使用本次运行的临时测试证书，不能保证跨批次覆盖安装。不要把预览包当作正式更新，密钥库和验收记录都不应进入制品目录。
+
+### 发布演练和草稿
+
+进入 [Release 工作流](https://github.com/changfengoss/clash-luma/actions/workflows/release.yml)。仅支持手动操作。写入前建议在仓库 Settings → Environments 中为 `github-release` 指定审核人并限制为 main，同时将 main 和版本标签设为受保护的引用。环境审批规则需在 GitHub 后台配置，YAML 本身不会设置审核人。
+
+1. **演练**。选择 `plan`，其他字段留空。也可在干净的 Git 工作区执行 `python3 scripts/github_release.py plan`。它核对版本和源文件并生成临时源码包，显示预期标签、提交号以及源码版校验文件的 SHA-256，不创建标签或 Release。
+2. **准备标签**。仅在决定建立候选版本后，由维护者在经过验证的 main 提交上创建并推送与 `release.json` 完全一致的 `v<version>` 标签。工作流不会创建或移动标签。标签会公开，演练不需要它。
+3. **建立草稿**。从 main 选择 `draft`，在 confirmation 填写 `draft v<version>`，用实际版本替换占位符。工作流校验标签、main 和当前提交，重新调用五平台构建，再由专用任务上传源码 ZIP 和 SHA256SUMS.txt 到草稿。若已有对应版本，工作流拒绝覆盖。中断后先检查现有草稿。
+4. **检查下载内容**。Beta 和 RC 只允许源码与校验文件，公开后标为 Pre-release，不设为 Latest。稳定版可保留源码版，或按下节加入通过验收和签名的桌面文件。核对说明、版本、草稿中的完整文件列表及校验值。请对受信任的本地 `SHA256SUMS.txt` 运行 `shasum -a 256 SHA256SUMS.txt` 或 `sha256sum SHA256SUMS.txt`，源码版应与演练摘要一致。
+5. **正式公开**。只有决定公开时才选择 `publish`，填写 `publish v<version>` 和上一步得到的 64 位小写十六进制摘要。工作流重新测试，从草稿逐个下载白名单内的文件，检查源代码、摘要、桌面签名清单及目标提交，并在发布前复核草稿的资产 ID。审阅至发布期间避免并发编辑草稿。如 main 已前移或草稿内容有误，停止发布，重新准备下一批次。
+
+### 带签名的桌面稳定版
+
+完成下方原生签名、平台验收和 `release.py assemble`。如需同时包含 Linux，先在 Linux 运行器上单独准备并验收同一提交的 Linux 包。
+
+```sh
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w" -o build/luma ./cmd/luma
+python3 scripts/package.py build/linux-review --without-desktop --linux --deb
+```
+
+确认安装、升级、卸载、TUN 服务和休眠恢复后，在使用 OpenSSL 3 和 dpkg-deb 的可信机器上为 `assemble` 增加 `--accepted-linux build/linux-review`。脚本会比较两份 Linux 包中的二进制和源码，将完整 Linux 文件对纳入签名清单。各平台的源码 ZIP 使用固定顺序、文件权限和时间戳，同一提交的文件必须一致。
+
+使用 `python3 scripts/release.py verify-feed build/desktop-public` 核对候选目录后，维护者可以向**同一个未公开草稿**添加目录中的已签名桌面文件及 latest.json，并用候选目录的 SHA256SUMS.txt 取代草稿原有的校验文件。须保留相同的源码 ZIP。发布时使用新校验文件的摘要。发布任务通过仓库中预置的验证公钥验证签名。桌面更新源另行启用。
+
+Google Play 和 TestFlight 仍使用下方独立签名和审核流程。GitHub 发布任务拒绝 APK、AAB、IPA、密钥、内部验收记录和未列出的文件。工作流不登录开发者账号，不上传商店，不修改地区。
 
 ## Beta 27 源码公开检查
 

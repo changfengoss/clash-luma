@@ -36,7 +36,7 @@ const LumaLegal = {
     privacyBody: [
       [
         '适用范围',
-        '本说明适用于 Luma 移动端 1.1.0-beta.27。Luma 是使用自有配置的网络客户端，不提供代理节点，无需创建账号。',
+        '本说明适用于 Luma 移动端 1.1.0-beta.28。Luma 是使用自有配置的网络客户端，不提供代理节点，无需创建账号。',
       ],
       [
         'VPN 与网络数据',
@@ -126,7 +126,7 @@ const LumaLegal = {
     privacyBody: [
       [
         'Scope',
-        'This notice covers Luma mobile 1.1.0-beta.27. Luma is a client for your own configurations. It does not supply servers or require an account.',
+        'This notice covers Luma mobile 1.1.0-beta.28. Luma is a client for your own configurations. It does not supply servers or require an account.',
       ],
       [
         'VPN traffic',

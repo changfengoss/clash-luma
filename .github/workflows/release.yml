@@ -1,0 +1,71 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Plan only, create a draft, or publish an inspected draft
+        required: true
+        default: plan
+        type: choice
+        options: [plan, draft, publish]
+      confirmation:
+        description: For writes enter draft vX.Y.Z or publish vX.Y.Z including any beta suffix
+        type: string
+        required: false
+      checksum:
+        description: For publish enter SHA-256 of the reviewed SHA256SUMS.txt
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: github-release
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Validate version, files, main and existing tag
+        env:
+          OPERATION: ${{ inputs.operation }}
+          CONFIRMATION: ${{ inputs.confirmation }}
+          CHECKSUM: ${{ inputs.checksum }}
+        run: python3 scripts/github_release.py plan
+
+  tests:
+    needs: plan
+    if: inputs.operation != 'plan'
+    uses: ./.github/workflows/build.yml
+    permissions:
+      contents: read
+
+  promote:
+    needs: [plan, tests]
+    if: >-
+      github.repository == 'changfengoss/clash-luma' &&
+      github.ref == 'refs/heads/main' &&
+      (inputs.operation == 'draft' || inputs.operation == 'publish')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: github-release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Recheck the exact commit and draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OPERATION: ${{ inputs.operation }}
+          CONFIRMATION: ${{ inputs.confirmation }}
+          CHECKSUM: ${{ inputs.checksum }}
+        run: python3 scripts/github_release.py apply

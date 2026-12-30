@@ -1,6 +1,7 @@
 """Package matching desktop builds, optional APKs, Android bundle and review kit."""
 import argparse
 from public_source import checked_sources
+from artifacts import verify_desktop_archives, verify_source, write_source
 from version import sync
 import shutil
 import tarfile
@@ -13,6 +14,8 @@ root = Path(__file__).resolve().parent.parent
 build = root / "build" / "desktop"
 cli = argparse.ArgumentParser(description=__doc__)
 cli.add_argument("out", nargs="?", type=Path, default=root / "build" / "dist")
+cli.add_argument("--without-desktop", action="store_true",
+                 help="Package only source and selected Linux or Android variants")
 cli.add_argument("--android", action="store_true", help="Include the debug APK from scripts/android.sh")
 cli.add_argument("--installers", action="store_true", help="Include Windows setup and macOS DMG")
 cli.add_argument("--linux", action="store_true", help="Include the Linux x64 desktop client")
@@ -22,6 +25,8 @@ cli.add_argument("--verify-mobile", action="store_true", help="Check Play metada
 cli.add_argument("--beta-apk", action="store_true", help="Include the isolated compatibility test APK")
 cli.add_argument("--store-kit", action="store_true", help="Include bilingual pages, review checklist and UI previews")
 args = cli.parse_args()
+if args.without_desktop and args.installers:
+    cli.error("--installers requires the Windows and macOS builds")
 out = args.out.resolve()
 out.mkdir(parents=True, exist_ok=True)
 version = sync()["version"]
@@ -35,22 +40,24 @@ src = out / (base + "source.zip")
 win = out / (base + "Windows-x64.zip")
 mac = out / (base + "macOS-universal.zip")
 sources = checked_sources(root, index=(root / ".git").exists())
-with ZipFile(src, "w", compression=ZIP_DEFLATED) as z:
-    for path in sources:
-        z.write(path, "Luma/" + path.relative_to(root).as_posix())
+write_source(root, sources, src)
+verify_source(root, src)
+archives = [src]
 
-for archive, folder in ((win, build / "windows"), (mac, build / "macos")):
-    with ZipFile(archive, "w", compression=ZIP_DEFLATED, compresslevel=6) as z:
-        if archive == win:
-            z.write(folder / "Luma.exe", "Luma.exe")
-        else:
-            app = folder / "Luma.app"
-            for path in [app, *sorted(app.rglob("*"))]:
-                z.write(path, path.relative_to(folder).as_posix())
-        for path in (root / "README.md", root / "LICENSE", root / "desktop/THIRD_PARTY_NOTICES.txt", src):
-            z.write(path, path.name)
+if not args.without_desktop:
+    for archive, folder in ((win, build / "windows"), (mac, build / "macos")):
+        with ZipFile(archive, "w", compression=ZIP_DEFLATED, compresslevel=6) as z:
+            if archive == win:
+                z.write(folder / "Luma.exe", "Luma.exe")
+            else:
+                app = folder / "Luma.app"
+                for path in [app, *sorted(app.rglob("*"))]:
+                    z.write(path, path.relative_to(folder).as_posix())
+            for path in (root / "README.md", root / "LICENSE", root / "desktop/THIRD_PARTY_NOTICES.txt", src):
+                z.write(path, path.name)
 
-archives = [win, mac, src]
+    verify_desktop_archives(root, out, base, src)
+    archives.extend([win, mac])
 notices = {"GPL-3.0.txt": root / "LICENSE", "THIRD_PARTY_NOTICES.txt": root / "desktop/THIRD_PARTY_NOTICES.txt"}
 def check_assets(z, prefix):
     assets = {path.name: path for path in (root / "cmd/luma/ui").iterdir() if path.is_file()}

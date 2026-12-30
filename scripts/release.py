@@ -10,11 +10,12 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tarfile
 from zipfile import BadZipFile, ZipFile
 
 import version
 from acceptance import assemble_desktop, record_signing, status, write_json
-from artifacts import BUNDLE, DESKTOP, OUTPUTS, check, digest, filenames, verify_stage, verify_sums
+from artifacts import BUNDLE, DESKTOP, LINUX, OUTPUTS, check, digest, filenames, verify_stage, verify_sums
 
 ROOT = version.ROOT
 PY = sys.executable
@@ -37,7 +38,7 @@ def validate():
     run("bash", "scripts/test-recovery.sh")
     if sys.platform == "darwin":
         run("bash", "scripts/test-widget.sh")
-    for name in ("distribution", "release", "public"):
+    for name in ("distribution", "release", "public", "github"):
         run(PY, f"scripts/test-{name}.py", "-v")
     run("node", "scripts/regions-test.cjs")
     run("node", "scripts/mobile-ui-test.cjs", extra={"LUMA_IMPORT_TEST":"1","STORE_SHOTS":"","LUMA_POLL_TEST":""})
@@ -145,9 +146,34 @@ def sign(meta, stage, sums, opts):
     fresh(target, populate)
 
 
+def check_linux_pair(directory, meta, source):
+    """Compare the two packages without executing or extracting their contents."""
+    deb, tar = (directory / name for name in filenames(meta, LINUX))
+
+    def member(archive, path):
+        entries = [f for f in archive if f.name.removeprefix("./") == path]
+        check(len(entries) == 1 and entries[0].isfile(), "Invalid Linux package member " + path)
+        return archive.extractfile(entries[0]).read()
+
+    with tarfile.open(tar, "r:gz") as archive:
+        check(member(archive, "Luma/" + source.name) == source.read_bytes(), "Linux archive source differs")
+        binary = member(archive, "Luma/luma")
+        check(binary.startswith(b"\x7fELF\x02\x01") and binary[18:20] == b"\x3e\x00", "Expected x64 ELF")
+    with tempfile.TemporaryFile() as stream:
+        subprocess.run(["dpkg-deb", "--fsys-tarfile", deb], stdout=stream, check=True)
+        stream.seek(0)
+        with tarfile.open(fileobj=stream) as archive:
+            check(member(archive, "usr/share/doc/luma/" + source.name) == source.read_bytes(),
+                  "Debian package source differs")
+            check(member(archive, "usr/bin/luma") == binary, "Linux binaries differ")
+
+
 def verify_feed(directory, meta):
     expected = filenames(meta, [part for pair in DESKTOP.values() for part in pair])
     source = filenames(meta, ["source.zip"])[0]
+    linux = filenames(meta, LINUX)
+    if any((directory / name).exists() for name in linux):
+        expected.extend(linux)
     sums = verify_sums(directory, expected + [source, "latest.json"])
     check({path.name for path in directory.iterdir()} == set(sums) | {"SHA256SUMS.txt"},
           "Only the verified desktop release files belong in the public directory")
@@ -166,13 +192,24 @@ def verify_feed(directory, meta):
             "-in", body, "-sigfile", sig)
     check(json.loads(payload) == {"version": meta["version"], "files": {k: sums[k] for k in expected}},
           "Signed payload does not match desktop release")
+    if linux[0] in sums:
+        check_linux_pair(directory, meta, directory / source)
 
 
-def assemble(meta, stage, signed, sums, destination):
+def assemble(meta, stage, signed, sums, destination, accepted_linux=None):
     check("-" not in meta["version"], "Stable desktop releases only")
 
     def populate(output):
         assemble_desktop(meta, sums, signed, stage, output)
+        if accepted_linux is not None:
+            source = filenames(meta, ["source.zip"])[0]
+            files = filenames(meta, LINUX)
+            verified = verify_sums(accepted_linux, [source, *files])
+            check(verified[source] == sums[source], "Linux packages are from a different source")
+            for name in files:
+                shutil.copyfile(accepted_linux / name, output / name)
+                check(digest(output / name) == verified[name], "Linux file changed")
+            check_linux_pair(output, meta, output / source)
         key = Path(os.environ["LUMA_SIGNING_KEY"]).resolve()
         check(all(folder.resolve() not in key.parents for folder in (stage, signed, destination)),
               "Keep signing keys outside all release directories")
@@ -200,6 +237,8 @@ def main():
             task.add_argument("--notarize", metavar="KEYCHAIN_PROFILE")
         if name == "assemble":
             task.add_argument("--out", type=Path, required=True)
+            task.add_argument("--accepted-linux", type=Path,
+                              help="Include a separately tested and approved Linux-only package set")
     opts = parser.parse_args()
     if opts.action == "check":
         validate()
@@ -229,7 +268,7 @@ def main():
     if opts.action == "sign":
         sign(meta, directory, sums, opts)
     elif opts.action == "assemble":
-        assemble(meta, directory, opts.signed, sums, opts.out.absolute())
+        assemble(meta, directory, opts.signed, sums, opts.out.absolute(), opts.accepted_linux)
     return 0
 
 

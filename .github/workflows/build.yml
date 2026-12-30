@@ -1,0 +1,196 @@
+name: Build and test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      keep_packages:
+        description: Keep unsigned test packages in Actions for 3 days (public repository)
+        type: boolean
+        default: false
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  GOWORK: 'off'
+  PYTHONDONTWRITEBYTECODE: '1'
+
+jobs:
+  checks:
+    name: Source, licenses and tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Verify source and dependencies
+        run: |
+          python3 scripts/version.py
+          python3 scripts/public_source.py --index
+          go mod verify
+          python3 scripts/audit_notices.py --replay
+          git diff --exit-code -- go.mod go.sum
+      - name: Run release and routing tests
+        run: |
+          python3 scripts/test-public.py
+          python3 scripts/test-release.py
+          python3 scripts/test-distribution.py
+          python3 scripts/test-github.py
+          node scripts/regions-test.cjs
+          go vet ./...
+          go test -race -count=1 -timeout=12m ./...
+      - name: Rehearse a source release offline
+        run: python3 scripts/github_release.py plan
+
+  windows:
+    name: Windows x64
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Native Windows tests and GUI build
+        run: |
+          go test -count=1 ./internal/desktop ./internal/release
+          CGO_ENABLED=0 go build -ldflags="-s -w -H=windowsgui" -o build/Luma.exe ./cmd/luma
+          test -s build/Luma.exe
+
+  desktop:
+    name: macOS universal and Windows installers
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Build both desktop archives and installers
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+        run: |
+          command -v makensis || brew install makensis
+          bash scripts/desktop.sh
+          python3 scripts/package.py build/ci --installers
+          (cd build/ci && shasum -a 256 -c SHA256SUMS.txt)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'workflow_dispatch' && inputs.keep_packages && github.ref == 'refs/heads/main'
+        with:
+          name: desktop-preview-${{ github.sha }}
+          path: build/ci/
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+
+  linux:
+    name: Linux x64 tarball and Debian package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Check systemd units and packages
+        run: |
+          CGO_ENABLED=0 go build -ldflags="-s -w" -o build/luma ./cmd/luma
+          bash scripts/test-linux-units.sh
+          python3 scripts/package.py build/ci --without-desktop --linux --deb
+          (cd build/ci && sha256sum --check SHA256SUMS.txt)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'workflow_dispatch' && inputs.keep_packages && github.ref == 'refs/heads/main'
+        with:
+          name: linux-preview-${{ github.sha }}
+          path: build/ci/
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+
+  android:
+    name: Android APKs and unsigned Play bundle
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Prepare Android SDK and verified bundletool
+        run: |
+          sdkmanager --install 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358'
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          cd "$RUNNER_TEMP"
+          curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 -o bundletool.jar \
+            https://github.com/google/bundletool/releases/download/1.18.2/bundletool-all-1.18.2.jar
+          echo '378b5434cd1378bef6b2bc527b8c7f0ff2584b273830335bce54d6d0813c8584  bundletool.jar' | sha256sum --check
+          echo "BUNDLETOOL=$RUNNER_TEMP/bundletool.jar" >> "$GITHUB_ENV"
+      - name: Build once for all three ABIs and verify policy separation
+        run: |
+          bash scripts/test-recovery.sh
+          bash scripts/android.sh
+          export MOBILE_AAR="$PWD/android/app/libs/mobile.aar"
+          bash scripts/android.sh --bundle
+          bash scripts/android.sh --beta-apk
+          python3 scripts/package.py build/ci --without-desktop --android --beta-apk --bundle --verify-mobile
+          (cd build/ci && sha256sum --check SHA256SUMS.txt)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'workflow_dispatch' && inputs.keep_packages && github.ref == 'refs/heads/main'
+        with:
+          name: android-preview-${{ github.sha }}
+          path: build/ci/
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+
+  ios:
+    name: iOS app, Packet Tunnel and widget
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Test and build without signing
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+        run: |
+          command -v xcodegen || brew install xcodegen
+          bash scripts/test-widget.sh
+          bash scripts/ios-beta.sh --check

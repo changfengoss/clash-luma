@@ -1,8 +1,8 @@
-# Luma 1.1.0-beta.27
+# Luma 1.1.0-beta.28
 
 Luma 是基于 [mihomo v1.19.35](https://github.com/MetaCubeX/mihomo/tree/v1.19.35) 的代理客户端。主界面、内核错误说明和应用提供的系统提示支持简体中文与英文。桌面版将内核和界面打包在一起，支持多份订阅。Windows 和 macOS 提供系统代理、TUN 和托盘。Linux x64 独立版支持 GNOME 与 KDE 系统代理、桌面托盘，DEB 版另含可选 TUN 服务。
 
-Beta 27（构建 44）从 Beta 26（构建 43）升级。本次公开源码，文中的安装包文件名用于本地构建和验收。详见[开源说明](OPEN_SOURCE.md)。沿用第 3 版隐私告知和商店版加密线路要求。升级前请先保存配置并验证备份。
+Beta 28（构建 45）从 Beta 27（构建 44）升级。本次增加 [GitHub Actions 构建与发布流程](RELEASE.md)，文中的安装包文件名用于本地构建和验收。详见[开源说明](OPEN_SOURCE.md)。沿用第 3 版隐私告知和商店版加密线路要求。升级前请先保存配置并验证备份。
 
 ## Beta 26 出口与导入
 - 规则模式按生效配置的首条 MATCH 展示默认出口，沿策略组找到实际选择。专用规则仍然优先。固定出口不提供无关组的切换按钮。没有 MATCH 时显示「按规则分流」，可从节点页操作指定组。
@@ -82,7 +82,7 @@ Beta 27（构建 44）从 Beta 26（构建 43）升级。本次公开源码，�
 
 ## 平台安装与使用
 
-- **Linux 独立客户端**。Debian 或 Ubuntu 的 x86_64 电脑可运行 `sudo apt install ./Luma-1.1.0-beta.27-Linux-x64.deb`，在应用菜单搜索 Luma。启动应用无需 root 权限。也可解压 tar.gz 后运行 `./luma`，可选 `bash install-linux.sh` 注册当前用户的应用菜单入口。注册后请保留该目录。若需卸载便携入口，先在偏好设置中关闭登录自启，再移除该用户应用目录里的 `app.luma.client.Launcher.desktop` 和图标 `icons/hicolor/scalable/apps/app.luma.client.svg`。
+- **Linux 独立客户端**。Debian 或 Ubuntu 的 x86_64 电脑可运行 `sudo apt install ./Luma-1.1.0-beta.28-Linux-x64.deb`，在应用菜单搜索 Luma。启动应用无需 root 权限。也可解压 tar.gz 后运行 `./luma`，可选 `bash install-linux.sh` 注册当前用户的应用菜单入口。注册后请保留该目录。若需卸载便携入口，先在偏好设置中关闭登录自启，再移除该用户应用目录里的 `app.luma.client.Launcher.desktop` 和图标 `icons/hicolor/scalable/apps/app.luma.client.svg`。
 - **运行依赖**。便携版也需要系统 Python 3、PyGObject、GTK 3、WebKitGTK 4.1。Debian 系列对应 `python3 python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1 dconf-cli gsettings-desktop-schemas`。桌面支持 AppIndicator 时优先启用 `gir1.2-ayatanaappindicator3-0.1`，未安装时尝试传统托盘。GNOME 可能需要额外安装托盘扩展。没有可用托盘时关闭窗口将退出，重复启动可唤起已有窗口，Ctrl+Q 主动退出。退出时请检查代理已恢复。
 - **代理接管**。Linux 默认只启动本地 HTTP 和 SOCKS5 端口。GNOME 和 KDE Plasma 用户可显式打开「系统代理」，退出时恢复之前的设置，若接管期间其他程序修改了这些项则保留外部修改。意外退出后重新启动独立客户端检查恢复记录。其他桌面请手动配置代理，按概览显示的地址和端口填写。KDE 接管使用当前用户的 kioslaverc，部分程序需重启后才读取变更。终端模式 `./luma -no-open` 在本机输出含密钥的控制页地址，勿转发或截图公开，按 Ctrl+C 停止。
 - **Android 8–16**。测试 APK 的最低 API 为 26，目标 API 为 36。系统回收 WebView 后自动重建一次界面，避免再次触发自动连接。若再次失败或组件版本过旧，原生提示提供重试和系统 VPN 设置入口。仅已加密暂存且仍有效的节点表单可手动恢复。先保存编辑，再做锁屏、横竖屏、回到桌面和网络切换测试。APK 兼容性检查覆盖签名、ABI、ZIP 对齐及 64 位 ELF 加载段的 16 KiB 对齐，设备兼容性仍需实测。
@@ -289,16 +289,16 @@ Android 在系统检测到需要登录的网络时暂停检测，iOS 处理休�
 - 移动端首次打开显示数据去向、隐私政策和使用条款。点「暂不同意」会留在离线说明页，未同意时不会初始化内核。点「同意并继续」后才会读取本地配置。启动 VPN 时仍需系统单独授权。断开后可在「使用说明」撤回同意，已保存的配置不会因此删除。
 - 在桌面版「偏好设置」或手机「更多」顶部的「界面语言」选择「简体中文」或「English」。Android 也可从「设置」切换。平板宽屏可用「个性化与工具」，首次使用页和帮助页也保留入口。切换会重载界面，请先保存编辑内容。所有客户端均在本机记住选择，桌面版按配置目录保存，重启后继续生效。系统授权弹窗由操作系统决定语言，用户命名和第三方原始消息保留原文。
 - Android 使用 Keystore 保护数据密钥，iOS 使用主应用和扩展共享的设备 Keychain。主配置和订阅凭据使用 AES-256-GCM 加密。偏好、流量统计、其他缓存、设备外备份与桌面配置不在该加密范围内。
-- Android 编译与目标 API 为 36，最低 API 为 26。两个测试 APK 继续支持兼容模式。未签名的 `Luma-1.1.0-beta.27-Android-play-unsigned.aab` 面向发行方，不能直接在手机安装或直接提交商店。
+- Android 编译与目标 API 为 36，最低 API 为 26。两个测试 APK 继续支持兼容模式。未签名的 `Luma-1.1.0-beta.28-Android-play-unsigned.aab` 面向发行方，不能直接在手机安装或直接提交商店。
 - Android 商店构建和 iOS 源码默认启用更严格的节点限制。支持的 Shadowsocks AEAD 密码套件见 `internal/engine/mobile_storage.go`。VMess、VLESS、HTTP、SOCKS5 要求 TLS，SOCKS5 不允许 UDP 转发。另允许 Trojan、Hysteria、Hysteria2、TUIC 和 AnyTLS。不支持外部节点提供器及允许列表外的协议。示例仅供查看。启用 VPN 需要可用的加密默认线路，直连规则在内核中会被拦截。排除应用和 DNS 路径仍需单独审查。
-- [上架准备清单](store/REVIEW.md) 与 [商店文案](store/LISTING.md) 收录中英文草稿、测试范围和待确认的许可证事项。`Luma-1.1.0-beta.27-store-kit.zip` 附 24 张基于模拟接口的预览截图。隐私网页需要完善运营方信息并独立托管。当前未上架。
+- [上架准备清单](store/REVIEW.md) 与 [商店文案](store/LISTING.md) 收录中英文草稿、测试范围和待确认的许可证事项。`Luma-1.1.0-beta.28-store-kit.zip` 附 24 张基于模拟接口的预览截图。隐私网页需要完善运营方信息并独立托管。当前未上架。
 
 ## 首次使用桌面版
 
 | 平台 | 打开方式 | 后台控制 |
 | --- | --- | --- |
-| Windows 10/11 x64 | 双击 `Luma-1.1.0-beta.27-Windows-x64-Setup.exe`，或解压 ZIP 后运行 `Luma.exe`。需要 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)，无需打开浏览器 | 左键单击通知区图标显示窗口，右键打开菜单 |
-| macOS 13 及以上，Intel 或 Apple 芯片 | 打开 `Luma-1.1.0-beta.27-macOS-universal.dmg`，把 `Luma.app` 拖到「Applications」后推出镜像。也可解压 ZIP 后将应用放入「应用程序」 | 点击菜单栏的 Luma，或在 Dock 中重新显示窗口 |
+| Windows 10/11 x64 | 双击 `Luma-1.1.0-beta.28-Windows-x64-Setup.exe`，或解压 ZIP 后运行 `Luma.exe`。需要 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)，无需打开浏览器 | 左键单击通知区图标显示窗口，右键打开菜单 |
+| macOS 13 及以上，Intel 或 Apple 芯片 | 打开 `Luma-1.1.0-beta.28-macOS-universal.dmg`，把 `Luma.app` 拖到「Applications」后推出镜像。也可解压 ZIP 后将应用放入「应用程序」 | 点击菜单栏的 Luma，或在 Dock 中重新显示窗口 |
 
 升级前先从托盘完整退出旧版。若曾在系统中手动填写旧代理，请先恢复原设置。可通过 Windows PowerShell 的 `Get-FileHash` 或 Mac 终端的 `shasum -a 256` 计算下载文件的 SHA-256，与 `SHA256SUMS.txt` 对照。
 
@@ -316,9 +316,9 @@ Android 在系统检测到需要登录的网络时暂停检测，iOS 处理休�
 
 | 文件 | 适用设备 |
 | --- | --- |
-| `Luma-1.1.0-beta.27-Android-beta-test.apk` | 显示名为 Luma Beta，可并行安装，使用兼容模式，应用 ID 为 `app.luma.client.beta` |
-| `Luma-1.1.0-beta.27-Android-universal-debug.apk` | 不确定设备架构时选这个。包含 ARM64、32 位 ARMv7 和 x86_64 |
-| `Luma-1.1.0-beta.27-Android-arm64-debug.apk` | 仅 ARM64 手机和平板，下载体积更小 |
+| `Luma-1.1.0-beta.28-Android-beta-test.apk` | 显示名为 Luma Beta，可并行安装，使用兼容模式，应用 ID 为 `app.luma.client.beta` |
+| `Luma-1.1.0-beta.28-Android-universal-debug.apk` | 不确定设备架构时选这个。包含 ARM64、32 位 ARMv7 和 x86_64 |
+| `Luma-1.1.0-beta.28-Android-arm64-debug.apk` | 仅 ARM64 手机和平板，下载体积更小 |
 
 1. 两个兼容 APK 沿用 0.4.0 的测试证书，应用 ID 为 `app.luma.client`。使用其他签名自行编译的版本不能直接覆盖安装，卸载会删除应用数据。
 2. 阅读并同意首次使用说明，再打开「订阅」添加 HTTPS 订阅、粘贴 YAML 或选择本地文件。保存后点「使用」。早期版本保存的单份配置会在首次打开时迁移，缺少订阅地址的配置可以补录。
