@@ -11,6 +11,10 @@ on:
         description: Keep unsigned test packages in Actions for 3 days (public repository)
         type: boolean
         default: false
+      apple_arm64:
+        description: Use Apple Silicon runners instead of Intel for this run
+        type: boolean
+        default: false
   workflow_call:
 
 permissions:
@@ -83,7 +87,7 @@ jobs:
 
   desktop:
     name: macOS universal and Windows installers
-    runs-on: macos-15
+    runs-on: ${{ inputs.apple_arm64 && 'macos-15' || 'macos-15-intel' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -189,7 +193,7 @@ jobs:
 
   ios:
     name: iOS app, Packet Tunnel and widget
-    runs-on: macos-26
+    runs-on: ${{ inputs.apple_arm64 && 'macos-26' || 'macos-26-intel' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
