@@ -1,7 +1,7 @@
 """Package matching desktop builds, optional APKs, Android bundle and review kit."""
 import argparse
 from public_source import checked_sources
-from artifacts import verify_desktop_archives, verify_source, write_source
+from artifacts import DESKTOP, verify_desktop_archives, verify_source, write_source
 from version import sync
 import shutil
 import tarfile
@@ -14,10 +14,12 @@ root = Path(__file__).resolve().parent.parent
 build = root / "build" / "desktop"
 cli = argparse.ArgumentParser(description=__doc__)
 cli.add_argument("out", nargs="?", type=Path, default=root / "build" / "dist")
-cli.add_argument("--without-desktop", action="store_true",
+desktop = cli.add_mutually_exclusive_group()
+desktop.add_argument("--desktop", choices=DESKTOP, help="Package a single desktop platform instead of both")
+desktop.add_argument("--without-desktop", action="store_true",
                  help="Package only source and selected Linux or Android variants")
 cli.add_argument("--android", action="store_true", help="Include the debug APK from scripts/android.sh")
-cli.add_argument("--installers", action="store_true", help="Include Windows setup and macOS DMG")
+cli.add_argument("--installers", action="store_true", help="Include the installers for selected desktop platforms")
 cli.add_argument("--linux", action="store_true", help="Include the Linux x64 desktop client")
 cli.add_argument("--deb", action="store_true", help="Also build a Linux x64 Debian package using dpkg-deb")
 cli.add_argument("--bundle", action="store_true", help="Include the unsigned store AAB")
@@ -26,7 +28,7 @@ cli.add_argument("--beta-apk", action="store_true", help="Include the isolated c
 cli.add_argument("--store-kit", action="store_true", help="Include bilingual pages, review checklist and UI previews")
 args = cli.parse_args()
 if args.without_desktop and args.installers:
-    cli.error("--installers requires the Windows and macOS builds")
+    cli.error("--installers requires a desktop build")
 out = args.out.resolve()
 out.mkdir(parents=True, exist_ok=True)
 version = sync()["version"]
@@ -37,15 +39,18 @@ if args.verify_mobile:
     check_mobile(root, version, loads((root / "desktop/Info.plist").read_bytes())["CFBundleVersion"])
 base = f"Luma-{version}-"
 src = out / (base + "source.zip")
-win = out / (base + "Windows-x64.zip")
-mac = out / (base + "macOS-universal.zip")
+win = out / (base + DESKTOP["windows"][0])
+mac = out / (base + DESKTOP["macos"][0])
 sources = checked_sources(root, index=(root / ".git").exists())
 write_source(root, sources, src)
 verify_source(root, src)
 archives = [src]
 
 if not args.without_desktop:
-    for archive, folder in ((win, build / "windows"), (mac, build / "macos")):
+    targets = (args.desktop,) if args.desktop else tuple(DESKTOP)
+    for target in targets:
+        archive = out / (base + DESKTOP[target][0])
+        folder = build / target
         with ZipFile(archive, "w", compression=ZIP_DEFLATED, compresslevel=6) as z:
             if archive == win:
                 z.write(folder / "Luma.exe", "Luma.exe")
@@ -56,8 +61,8 @@ if not args.without_desktop:
             for path in (root / "README.md", root / "LICENSE", root / "desktop/THIRD_PARTY_NOTICES.txt", src):
                 z.write(path, path.name)
 
-    verify_desktop_archives(root, out, base, src)
-    archives.extend([win, mac])
+        archives.append(archive)
+    verify_desktop_archives(root, out, base, src, targets)
 notices = {"GPL-3.0.txt": root / "LICENSE", "THIRD_PARTY_NOTICES.txt": root / "desktop/THIRD_PARTY_NOTICES.txt"}
 def check_assets(z, prefix):
     assets = {path.name: path for path in (root / "cmd/luma/ui").iterdir() if path.is_file()}
@@ -132,7 +137,7 @@ for archive in archives:
             assert z.getinfo("Luma.app/Contents/MacOS/Luma").external_attr >> 16 & 0o111
 if args.installers:
     from installers import build_installers
-    archives.extend(build_installers(root, out, version, src))
+    archives.extend(build_installers(root, out, version, src, targets))
 if args.linux or args.deb:
     linux = root / "build/luma"
     with linux.open("rb") as stream:

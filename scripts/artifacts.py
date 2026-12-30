@@ -116,9 +116,10 @@ def verify_source(root, archive):
             check(not path.is_symlink() and path.read_bytes() == z.read(name), "Source differs: " + name)
 
 
-def verify_desktop_archives(root, directory, prefix, source):
+def verify_desktop_archives(root, directory, prefix, source, targets=tuple(DESKTOP)):
     resources = {p.name: p.read_bytes() for p in (root / "cmd/luma/ui").iterdir() if p.is_file()}
-    for target, (archive, _) in DESKTOP.items():
+    for target in targets:
+        archive = DESKTOP[target][0]
         with ZipFile(directory / (prefix + archive)) as z:
             check(z.read(source.name) == source.read_bytes(), "Mismatched desktop source")
             if target == "macos":

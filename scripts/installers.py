@@ -8,6 +8,8 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from artifacts import DESKTOP
+
 
 def run(*args):
     subprocess.run(args, check=True, stdout=subprocess.DEVNULL)
@@ -43,25 +45,31 @@ def make_image(stage, output, scratch):
             raise ValueError("Missing UDIF trailer")
 
 
-def build_installers(root, out, version, src):
+def build_installers(root, out, version, src, targets=tuple(DESKTOP)):
     build = root / "build" / "desktop"
     with tempfile.TemporaryDirectory(dir=out) as tmp:
         scratch = Path(tmp)
-        exe = scratch / f"Luma-{version}-Windows-x64-Setup.exe"
-        dmg = scratch / f"Luma-{version}-macOS-universal.dmg"
-        print("Building Windows installer", flush=True)
-        meta = plistlib.loads((root / "desktop/Info.plist").read_bytes())
-        fileversion = meta["CFBundleShortVersionString"] + "." + meta["CFBundleVersion"]
-        run("makensis", "-V2", f"-DVERSION={version}", f"-DFILEVERSION={fileversion}", f"-DOUTPUT={exe}",
-            f"-DSOURCE={src}", root / "desktop/setup.nsi")
-        print("Building macOS disk image", flush=True)
-        stage = scratch / "stage"
-        shutil.copytree(build / "macos/Luma.app", stage / "Luma.app", symlinks=True)
-        (stage / "Applications").symlink_to("/Applications", target_is_directory=True)
-        docs = stage / "Luma-docs"
-        docs.mkdir()
-        for path in (root / "README.md", root / "LICENSE", root / "desktop/THIRD_PARTY_NOTICES.txt"):
-            shutil.copyfile(path, docs / path.name)
-        shutil.copyfile(src, docs / "Luma-source.zip")
-        make_image(stage, dmg, scratch)
-        return [p.replace(out / p.name) for p in (exe, dmg)]
+        outputs = {target: scratch / f"Luma-{version}-{DESKTOP[target][1]}" for target in targets}
+        if "windows" in outputs:
+            exe = outputs["windows"]
+            print("Building Windows installer", flush=True)
+            meta = plistlib.loads((root / "desktop/Info.plist").read_bytes())
+            fileversion = meta["CFBundleShortVersionString"] + "." + meta["CFBundleVersion"]
+            run("makensis", "-V2", f"-DVERSION={version}", f"-DFILEVERSION={fileversion}", f"-DOUTPUT={exe}",
+                f"-DSOURCE={src}", root / "desktop/setup.nsi")
+            with exe.open("rb") as stream:
+                if stream.read(2) != b"MZ":
+                    raise ValueError("Invalid NSIS executable")
+        if "macos" in outputs:
+            dmg = outputs["macos"]
+            print("Building macOS disk image", flush=True)
+            stage = scratch / "stage"
+            shutil.copytree(build / "macos/Luma.app", stage / "Luma.app", symlinks=True)
+            (stage / "Applications").symlink_to("/Applications", target_is_directory=True)
+            docs = stage / "Luma-docs"
+            docs.mkdir()
+            for path in (root / "README.md", root / "LICENSE", root / "desktop/THIRD_PARTY_NOTICES.txt"):
+                shutil.copyfile(path, docs / path.name)
+            shutil.copyfile(src, docs / "Luma-source.zip")
+            make_image(stage, dmg, scratch)
+        return [p.replace(out / p.name) for p in outputs.values()]

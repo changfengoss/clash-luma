@@ -11,11 +11,13 @@
 | 任务 | 本地或运行器上的检查 |
 | --- | --- |
 | 源码与测试 | 版本、暂存文件清单、Go 模块、依赖许可和内核补丁、竞态检测、发布回归和离线演练 |
-| Windows | 原生 x64 编译和桌面测试。安装向导和 ZIP 在桌面打包任务中生成 |
-| macOS | Intel 与 Apple 芯片通用版本、临时签名、ZIP、DMG、Windows x64 ZIP 和 NSIS 安装向导 |
+| Windows | 原生 x64 编译和桌面测试。安装向导和 ZIP 在 Ubuntu 上用交叉编译和 NSIS 生成 |
+| macOS | Intel 与 Apple 芯片通用版本、临时签名、ZIP 和 DMG |
 | Linux | x64 可执行文件、systemd 单元、tar.gz、DEB 与包内文件核验 |
 | Android | 一次构建三个 ABI，复用同一份 AAR，检查调试 APK、隔离测试 APK、未签名 Play AAB 和两种线路策略 |
 | iOS | 未签名设备构建，检查主应用、Packet Tunnel、小组件、本地化和隐私资源。不生成可安装 IPA |
+
+日常验证的桌面任务独立运行。macOS 使用 `bash scripts/desktop.sh macos` 和 `python3 scripts/package.py build/ci --desktop macos --installers`。Ubuntu 使用 `bash scripts/desktop.sh windows` 交叉编译后，在 Linux 包的命令中用 `--desktop windows --installers` 代替 `--without-desktop`。两者都会核对包内源码和应用资源。本地完整验收仍默认要求两套桌面文件。
 
 Apple 平台默认使用 GitHub 标准 Intel Mac 运行器。若等待时间过长，可在手动构建时选择 `apple_arm64` 使用 Apple 芯片运行器。此项只切换构建主机，macOS 输出仍包含 arm64 和 x86_64，iOS 仍编译 arm64 设备版本。
 

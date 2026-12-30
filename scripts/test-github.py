@@ -9,6 +9,7 @@ from unittest.mock import patch
 from zipfile import ZipFile
 
 import github_release as gh
+import installers
 import version
 from artifacts import DESKTOP, LINUX, digest, filenames, write_source
 
@@ -143,6 +144,29 @@ class GitHubTests(unittest.TestCase):
         self.assertEqual(digest(first), digest(second))
         with ZipFile(second) as archive:
             self.assertEqual(archive.getinfo("Luma/tool.sh").external_attr >> 16 & 0o777, 0o755)
+
+    def test_independent_desktop_installers(self):
+        # Each hosted build must succeed without the other platform's tools.
+        root = version.ROOT
+        def make_setup(*args):
+            output = next(arg for arg in args if str(arg).startswith("-DOUTPUT="))
+            Path(output.split("=", 1)[1]).write_bytes(b"MZ" + bytes(62))
+
+        with patch.object(installers, "run", side_effect=make_setup), patch.object(installers, "make_image") as dmg:
+            paths = installers.build_installers(root, self.folder, "1", self.source, ("windows",))
+            self.assertEqual([p.name for p in paths], ["Luma-1-Windows-x64-Setup.exe"])
+            dmg.assert_not_called()
+        app = self.folder / "build/desktop/macos/Luma.app"
+        app.mkdir(parents=True)
+        for src in ("README.md", "LICENSE", "desktop/THIRD_PARTY_NOTICES.txt"):
+            path = self.folder / src
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"fixture")
+        with patch.object(installers, "run") as nsis, patch.object(installers, "make_image",
+                side_effect=lambda stage, output, scratch: output.write_bytes(b"image")):
+            paths = installers.build_installers(self.folder, self.folder, "1", self.source, ("macos",))
+            self.assertEqual([p.name for p in paths], ["Luma-1-macOS-universal.dmg"])
+            nsis.assert_not_called()
 
     def test_linux_pair_requires_matching_source_and_executable(self):
         binary = b"\x7fELF\x02\x01" + bytes(12) + b"\x3e\x00"
