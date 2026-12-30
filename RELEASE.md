@@ -6,7 +6,7 @@
 
 ### 日常构建
 
-主分支推送和面向 main 的 PR 自动运行 [Build and test](.github/workflows/build.yml)。也可在 [Actions 页面](https://github.com/changfengoss/clash-luma/actions/workflows/build.yml) 选择 main 后点击 Run workflow。工作流只读仓库，不接收发布证书。普通推送、PR、标签及发布检查均不会上传安装包。标签本身不会触发工作流。
+主分支推送和面向 main 的 PR 自动运行 [Build and test](.github/workflows/build.yml)。也可在 [Actions 页面](https://github.com/changfengoss/clash-luma/actions/workflows/build.yml) 选择 main 后点击 Run workflow。工作流只读仓库，不接收发布证书。同一分支有新提交时，自动验证只保留最新一轮。手动构建和发布独立排队，不受自动验证影响。普通推送、PR、标签及发布检查均不会上传安装包。标签本身不会触发工作流。
 
 | 任务 | 本地或运行器上的检查 |
 | --- | --- |
