@@ -1,0 +1,132 @@
+name: Luma
+options:
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    LUMA_ID: app.luma.preview
+    CODE_SIGN_STYLE: Automatic
+    CURRENT_PROJECT_VERSION: 44
+    MARKETING_VERSION: 1.1.0
+    TARGETED_DEVICE_FAMILY: "1,2"
+schemes:
+  Luma:
+    build:
+      targets:
+        Luma: all
+    run:
+      config: Debug
+    archive:
+      config: Release
+targets:
+  Luma:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - Shared.swift
+      - WidgetStatus.swift
+      - path: ../desktop/THIRD_PARTY_NOTICES.txt
+        buildPhase: resources
+      - path: ../LICENSE
+        buildPhase: resources
+      - path: ../cmd/luma/ui
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(LUMA_ID)
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_ENTITLEMENTS: Luma.entitlements
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Luma
+        CFBundleURLTypes:
+          - CFBundleURLName: "$(PRODUCT_BUNDLE_IDENTIFIER).install"
+            CFBundleURLSchemes: [luma, clash]
+        NSCameraUsageDescription: "仅在扫码添加订阅时使用相机，在本机识别二维码。Scan subscription QR codes on this device."
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        LumaGroup: group.$(LUMA_ID)
+        LumaKeyGroup: $(AppIdentifierPrefix)$(LUMA_ID).vault
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+          UISceneConfigurations:
+            UIWindowSceneSessionRoleApplication:
+              - UISceneConfigurationName: Luma
+                UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).SceneDelegate
+    dependencies:
+      - target: LumaWidget
+        embed: true
+      - target: PacketTunnel
+        embed: true
+      - framework: Mobile.xcframework
+        embed: false
+      - sdk: NetworkExtension.framework
+      - sdk: WebKit.framework
+      - sdk: WidgetKit.framework
+      - sdk: AVFoundation.framework
+      - sdk: VisionKit.framework
+      - sdk: Security.framework
+  PacketTunnel:
+    type: app-extension
+    platform: iOS
+    sources: [Tunnel, Shared.swift, WidgetStatus.swift]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(LUMA_ID).tunnel
+        CODE_SIGN_ENTITLEMENTS: Luma.entitlements
+        SKIP_INSTALL: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
+    info:
+      path: Tunnel/Info.plist
+      properties:
+        CFBundleDisplayName: Luma Tunnel
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        LumaGroup: group.$(LUMA_ID)
+        LumaKeyGroup: $(AppIdentifierPrefix)$(LUMA_ID).vault
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.networkextension.packet-tunnel
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).PacketTunnelProvider
+    dependencies:
+      - framework: Mobile.xcframework
+        embed: false
+      - sdk: NetworkExtension.framework
+      - sdk: WidgetKit.framework
+      - sdk: Network.framework
+      - sdk: Security.framework
+  LumaWidget:
+    type: app-extension
+    platform: iOS
+    sources: [Widget, WidgetStatus.swift]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(LUMA_ID).widget
+        CODE_SIGN_ENTITLEMENTS: Widget.entitlements
+        SKIP_INSTALL: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
+    info:
+      path: Widget/Info.plist
+      properties:
+        CFBundleDisplayName: Luma
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        LumaGroup: group.$(LUMA_ID)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    dependencies:
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework

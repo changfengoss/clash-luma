@@ -1,0 +1,8 @@
+# 此示例没有远程服务器。DIRECT 走本机网络，REJECT 拒绝连接。
+mode: rule
+proxy-groups:
+  - name: 默认线路
+    type: select
+    proxies: [DIRECT, REJECT]
+rules:
+  - MATCH,默认线路

@@ -1,0 +1,25 @@
+[Unit]
+Description=Luma TUN broker for user %i
+Requires=luma-tun@%i.socket
+After=luma-tun@%i.socket systemd-resolved.service
+PartOf=luma-tun@%i.socket
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/luma -tun-helper resident:%i
+User=root
+CapabilityBoundingSet=CAP_NET_ADMIN
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_INET AF_INET6
+DevicePolicy=closed
+DeviceAllow=/dev/net/tun rw
+RestrictSUIDSGID=yes
+LockPersonality=yes
+UMask=0077
+TimeoutStopSec=8s

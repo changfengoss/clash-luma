@@ -1,0 +1,5 @@
+<resources>
+    <string name="widget_route">换节点</string>
+    <string name="widget_scenes">网络场景</string>
+    <string name="widget_dns">DNS 查询</string>
+</resources>

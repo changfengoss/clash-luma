@@ -1,0 +1,7 @@
+<resources>
+    <style name="LumaTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowBackground">#f5f6fc</item>
+    </style>
+</resources>

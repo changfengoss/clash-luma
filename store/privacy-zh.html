@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Luma · 隐私政策</title><style>
+:root{font:16px/1.7 system-ui,-apple-system,sans-serif;background:#f5f6fc;color:#202642}
+*{box-sizing:border-box}
+body{max-width:800px;margin:auto;padding:32px 20px 60px}
+a{color:#523dcc;text-underline-offset:4px}
+header,footer{display:flex;gap:1em;justify-content:space-between;align-items:center;flex-wrap:wrap}
+header strong{font-size:24px;letter-spacing:-1px}
+header strong::before{content:"";display:inline-block;background:linear-gradient(140deg,#9386ff,#4936db);border-radius:9px;width:23px;height:23px;vertical-align:-3px;margin-right:9px}
+article{box-shadow:0 8px 40px #28225108;margin:22px auto;border:1px solid #e6e8f3;border-radius:22px;padding:clamp(18px,5vw,44px);background:white}
+h1,h2{line-height:1.35;letter-spacing:-.02em}
+h1{font-size:clamp(26px,5vw,34px);margin:0 0 18px}
+h2{font-size:19px;margin:30px 0 6px}
+p{margin:0;color:#48516a;overflow-wrap:anywhere}
+aside{background:#f1efff;color:#4638a8;padding:12px 16px;font-size:14px;border-radius:10px;overflow-wrap:anywhere}
+footer{color:#555e7b;font-size:14px}
+@media(prefers-color-scheme:dark){:root{background:#131521;color:#f1f2ff}article{background:#1e2231;border-color:#343851}p,footer{color:#c5c9dc}aside{background:#302a59;color:#ddd9ff}a{color:#bdb2ff}}
+</style></head>
+<body><header><strong>Luma</strong><a href="privacy-en.html" lang="en">English</a></header>
+<main><article><h1>隐私政策</h1><aside>预览稿 · 上线前请填写运营主体、联系方式和生效日期。</aside>
+<h2>适用范围</h2><p>本说明适用于 Luma 移动端 1.1.0-beta.27。Luma 是使用自有配置的网络客户端，不提供代理节点，无需创建账号。</p>
+<h2>VPN 与网络数据</h2><p>仅在你同意并授予系统 VPN 权限后，Luma 才能在本机处理经过隧道的数据包、目标域名和 IP、DNS 查询、端口及连接元数据，用于执行路由、安全连接和故障处理。我们不出售用户数据，不将 VPN 数据用于广告、跟踪、画像或其他目的，也不向第三方披露用户数据用于这些目的。没有第三方广告和分析 SDK。</p>
+<h2>可选的 WebDAV 同步</h2><p>只有你发起同步或启用前台检查时，Luma 才会使用 HTTPS 联系你填写的 WebDAV 目录。服务器收到账号、应用密码、网络地址和加密文件，可见文件大小和访问时间。配置和订阅凭据在设备端使用单独的同步密码加密。两种密码均不写入设置。开启检查后，连接信息和应用密码在本次界面内存中保留。最近同步时间和比对摘要保存在本机。关闭检查不会删除云端文件，请在服务器上自行管理。</p>
+<h2>由你选择的服务</h2><p>iOS 和 Google Play 版阻止内核的直连及直连回退。独立 Android 兼容版可按规则直连。DNS、订阅请求、排除的应用和断开后的流量可能走系统网络。节点、DNS 及订阅提供方会收到完成请求所需的流量、地址和可能包含凭证的订阅链接，并可能看到 IP 或域名。Android 的订阅、规则更新和健康检查可在后台执行。定时下载可设置为仅使用系统标记的非计费网络。iOS 在本机加密保存多份配置，订阅仅在断开 VPN 后手动更新。请审查提供方的政策。加密 DNS 预填 Cloudflare，可自定义。加密隧道无法替代 HTTPS。</p>
+<h2>可选操作</h2><p>点击「扫一扫」时会申请相机权限，只在本机识别二维码。Luma 不保存或上传相机画面和所选图片。拒绝授权后仍可选图或手动输入。选择文件时仅访问你指定的内容。Android 分应用路由在本机查询可启动的应用名称和包名，选择结果留在本机。延迟检测和诊断使用 www.gstatic.com，节点检测失败后诊断会复测 cp.cloudflare.com。智能选路可访问这两个站点、www.msftconnecttest.com 或你指定的 HTTPS 站点。启用智能选路后，连接期间会定期及在换网后通过候选节点检测，包括在后台。一键诊断可能额外查询该域名的 DNS。下载测速使用 speed.cloudflare.com。仅在你点击检测时，Luma 才通过当前节点访问 Cloudflare 的 IPv4 和 IPv6 地址，临时显示出口 IP 与国家或地区，结果不写入日志和诊断摘要。手动下载地区库或开启每周自动更新后，按所选线路访问 GitHub，连接中断时可能通过同一路线重试一次。可续传的部分文件以本地缓存形式保留，超过七天不再复用。测试服务会看到出口 IP，测速会消耗流量。</p>
+<h2>网络场景、查询与小组件</h2><p>场景保存在本机。自动切换按授权的网络类型或启动事件触发，不读取 Wi-Fi 名称。主动查询会将域名交给当前配置的 DNS 服务。会话记录默认关闭，开启后只在内存保留最近 60 条内核接管的 DNS 请求摘要，包括域名、时间、类型、响应状态及耗时。停止记录或停止代理可清空。主屏幕和锁屏小组件可能在锁屏时可见。iOS 在共享容器保存上次连接状态、是否等待网络和更新时间，撤回同意时会清除这份记录。小组件和系统快捷入口不显示域名、订阅或节点名。</p>
+<h2>编辑草稿和测试连接</h2><p>编辑期间可在本机加密暂存一份草稿，可能包含订阅地址、节点凭据和未填完的表单。草稿不参与备份和同步。保存、放弃或主动删除后清除，超过 24 小时会在下次检查时清理。只有点「测试连接」才会通过表单中的节点请求 www.gstatic.com。复制脱敏提示会把问题位置与修复建议写入系统剪贴板。</p>
+<h2>本地保存与删除</h2><p>主配置文件使用设备密钥保护。连接详情和最近 300 条日志摘要只在内存中保留，日志可清空。本机按配置保留最近 31 天的每日流量。节点用量和主动测速样本只留在内存中。Android 10 及以上按需开启应用统计，系统在本机查询连接所属应用，应用用量仅在当前连接中保留。导出的明文 CSV 仅含日期和字节数。定时备份使用独立密码加密，最多保留 3 份，关闭后保留已有副本。密码不写入设置，程序退出后需重新开启。每份订阅在本机最多保留 5 个旧版本，随配置删除或订阅地址变更而清除，不随备份导出。偏好、分应用设置、缓存和统计未全部加密。配置保留到你删除或清除应用数据时。卸载前可先在系统中关闭始终开启 VPN。自行导出的备份需要单独删除。Android 在本机加密保存订阅更新失败的类别、时间、次数和重试状态，定时更新失败的系统通知默认关闭。内核启停、配置重载和网络刷新计数只保留在内存中。诊断摘要仅在点击复制时写入系统剪贴板，包含版本、连接状态、保护设置、失败类别、运行时长和计数，不含订阅地址、节点名和日志。请在分享前检查内容。</p>
+<h2>你的选择</h2><p>你可关闭自动更新、测速、自动连接或系统 VPN 授权。断开 VPN 后，在帮助中撤回同意，后台任务随之停止，已保存的配置继续留在本机。需要协助时，请使用分发方提供的支持渠道，不要发送订阅地址或密钥。</p>
+</article></main>
+<footer><span>Luma 1.1.0-beta.27 · Android &amp; iOS</span><a href="terms-zh.html">使用条款</a></footer>
+</body></html>

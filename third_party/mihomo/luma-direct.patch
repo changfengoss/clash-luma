@@ -1,0 +1,106 @@
+--- a/adapter/outbound/direct.go
++++ b/adapter/outbound/direct.go
+@@ -5,6 +5,7 @@
+ 	"fmt"
+ 	"net/netip"
+ 	"runtime"
++	"sync/atomic"
+ 
+ 	"github.com/metacubex/mihomo/component/dialer"
+ 	"github.com/metacubex/mihomo/component/loopback"
+@@ -12,9 +13,17 @@
+ 	C "github.com/metacubex/mihomo/constant"
+ )
+ 
++// Luma's opt-in session guard covers both DIRECT and COMPATIBLE,
++// including direct adapters inside nested proxy groups.
++var blockDirect atomic.Bool
++
++func SetDirectBlocked(enabled bool) { blockDirect.Store(enabled) }
++
+ type Direct struct {
+ 	*Base
+ 	loopBack *loopback.Detector
++	// Snapshot the policy so a delayed request cannot outlive its protection.
++	blocked bool
+ }
+ 
+ type DirectOption struct {
+@@ -24,6 +33,9 @@
+ 
+ // DialContext implements C.ProxyAdapter
+ func (d *Direct) DialContext(ctx context.Context, metadata *C.Metadata) (C.Conn, error) {
++	if d.blocked {
++		return nil, C.ErrDirectBlocked
++	}
+ 	if err := d.loopBack.CheckConn(metadata); err != nil {
+ 		return nil, err
+ 	}
+@@ -38,6 +50,9 @@
+ 
+ // ListenPacketContext implements C.ProxyAdapter
+ func (d *Direct) ListenPacketContext(ctx context.Context, metadata *C.Metadata) (C.PacketConn, error) {
++	if d.blocked {
++		return nil, C.ErrDirectBlocked
++	}
+ 	if err := d.loopBack.CheckPacketConn(metadata); err != nil {
+ 		return nil, err
+ 	}
+@@ -67,6 +82,9 @@
+ }
+ 
+ func (d *Direct) ResolveUDP(ctx context.Context, metadata *C.Metadata) error {
++	if d.blocked {
++		return C.ErrDirectBlocked
++	}
+ 	if (!metadata.Resolved() || resolver.DirectHostResolver != resolver.DefaultResolver) && metadata.Host != "" {
+ 		ip, err := resolveIPWithResolver(ctx, metadata.Host, d.prefer, resolver.DirectHostResolver)
+ 		if err != nil {
+@@ -83,6 +101,7 @@
+ 
+ func NewDirectWithOption(option DirectOption) *Direct {
+ 	return &Direct{
++		blocked: blockDirect.Load(),
+ 		Base: NewBase(BaseOption{
+ 			Name:         option.Name,
+ 			Type:         C.Direct,
+@@ -100,6 +119,7 @@
+ 
+ func NewDirect() *Direct {
+ 	return &Direct{
++		blocked: blockDirect.Load(),
+ 		Base: NewBase(BaseOption{
+ 			Name:   "DIRECT",
+ 			Type:   C.Direct,
+@@ -112,6 +132,7 @@
+ 
+ func NewCompatible() *Direct {
+ 	return &Direct{
++		blocked: blockDirect.Load(),
+ 		Base: NewBase(BaseOption{
+ 			Name:   "COMPATIBLE",
+ 			Type:   C.Compatible,
+--- a/constant/adapters.go
++++ b/constant/adapters.go
+@@ -65,6 +65,9 @@
+ 	DefaultTestURL    = "https://www.gstatic.com/generate_204"
+ )
+ 
++// ErrDirectBlocked is a terminal policy denial, not a transient dial failure.
++var ErrDirectBlocked = errors.New("direct outbound disabled by Luma")
++
+ var ErrNotSupport = errors.New("no support")
+ 
+ type Connection interface {
+--- a/tunnel/tunnel.go
++++ b/tunnel/tunnel.go
+@@ -728,6 +728,9 @@
+ }
+ 
+ func shouldStopRetry(err error) bool {
++	if errors.Is(err, C.ErrDirectBlocked) {
++		return true
++	}
+ 	if errors.Is(err, resolver.ErrIPNotFound) {
+ 		return true
+ 	}

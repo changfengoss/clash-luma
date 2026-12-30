@@ -1,0 +1,15 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+ android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical"
+ android:background="@drawable/widget_card" android:padding="8dp">
+ <TextView android:id="@+id/widget_status" android:layout_width="match_parent" android:layout_height="0dp"
+  android:layout_weight="1" android:gravity="center_vertical" android:paddingStart="10dp" android:text="Luma"
+  android:textStyle="bold" android:textColor="#FFFFFF" android:textSize="16sp" android:maxLines="1" android:ellipsize="end"/>
+ <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal">
+  <TextView android:id="@+id/widget_route" android:layout_width="0dp" android:layout_height="match_parent"
+   android:layout_weight="1" android:gravity="center" android:text="@string/widget_route" android:textColor="#81E4D6" android:textSize="14sp"/>
+  <TextView android:id="@+id/widget_scenes" android:layout_width="0dp" android:layout_height="match_parent"
+   android:layout_weight="1" android:gravity="center" android:text="@string/widget_scenes" android:textColor="#CCC7FF" android:textSize="14sp"/>
+  <TextView android:id="@+id/widget_dns" android:layout_width="0dp" android:layout_height="match_parent"
+   android:layout_weight="1" android:gravity="center" android:text="@string/widget_dns" android:textColor="#81E4D6" android:textSize="14sp"/>
+ </LinearLayout>
+</LinearLayout>

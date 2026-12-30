@@ -1,0 +1,12 @@
+[Unit]
+Description=Luma TUN socket for user %i
+
+[Socket]
+ListenStream=/run/luma-tun-%i.sock
+SocketUser=%i
+SocketMode=0600
+RemoveOnStop=yes
+Backlog=16
+
+[Install]
+WantedBy=sockets.target

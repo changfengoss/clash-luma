@@ -1,0 +1,74 @@
+--- a/tunnel/statistic/manager.go
++++ b/tunnel/statistic/manager.go
+@@ -2,6 +2,8 @@
+ 
+ import (
+ 	"os"
++	"sync"
++	syncatomic "sync/atomic"
+ 	"time"
+ 
+ 	"github.com/metacubex/mihomo/common/atomic"
+@@ -25,7 +27,26 @@
+ 	go DefaultManager.handle()
+ }
+ 
++// FlowObserver is called once for a counted connection before publication.
++type FlowObserver func(*TrackerInfo) func()
++
++func (m *Manager) SetFlowObserver(fn FlowObserver) {
++	if fn == nil {
++		m.observer.Store(nil)
++		return
++	}
++	m.observer.Store(&fn)
++}
++func (m *Manager) observe(info *TrackerInfo, counted bool) {
++	if fn := m.observer.Load(); counted && fn != nil {
++		if done := (*fn)(info); done != nil {
++			info.onLeave = sync.OnceFunc(done)
++		}
++	}
++}
++
+ type Manager struct {
++	observer      syncatomic.Pointer[FlowObserver]
+ 	connections   xsync.Map[string, Tracker]
+ 	uploadTemp    atomic.Int64
+ 	downloadTemp  atomic.Int64
+@@ -43,6 +64,9 @@
+ 
+ func (m *Manager) Leave(c Tracker) {
+ 	m.connections.Delete(c.ID())
++	if done := c.Info().onLeave; done != nil {
++		done()
++	}
+ }
+ 
+ func (m *Manager) Get(id string) (c Tracker) {
+--- a/tunnel/statistic/tracker.go
++++ b/tunnel/statistic/tracker.go
+@@ -22,6 +22,7 @@
+ }
+ 
+ type TrackerInfo struct {
++	onLeave       func()
+ 	UUID          uuid.UUID    `json:"id"`
+ 	Metadata      *C.Metadata  `json:"metadata"`
+ 	UploadTotal   atomic.Int64 `json:"upload"`
+@@ -149,6 +150,7 @@
+ 		t.TrackerInfo.RulePayload = rule.Payload()
+ 	}
+ 
++	manager.observe(t.TrackerInfo, pushToManager)
+ 	manager.Join(t)
+ 	return t
+ }
+@@ -241,6 +243,7 @@
+ 		ut.TrackerInfo.RulePayload = rule.Payload()
+ 	}
+ 
++	manager.observe(ut.TrackerInfo, pushToManager)
+ 	manager.Join(ut)
+ 	return ut
+ }

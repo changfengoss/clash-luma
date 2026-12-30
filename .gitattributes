@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.syso binary
+*.png binary
+*.ico binary
+*.icns binary
+third_party/** -text linguist-vendored
+cmd/luma/ui/jsQR.js -text linguist-vendored
+desktop/THIRD_PARTY_NOTICES.txt -text linguist-generated

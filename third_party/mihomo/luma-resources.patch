@@ -1,0 +1,185 @@
+--- a/component/resource/fetcher.go
++++ b/component/resource/fetcher.go
+@@ -6,6 +6,7 @@
+ 	"io/fs"
+ 	"os"
+ 	"sync"
++	"sync/atomic"
+ 	"time"
+ 
+ 	"github.com/metacubex/mihomo/common/utils"
+@@ -27,7 +28,9 @@
+ 	name         string
+ 	vehicle      P.Vehicle
+ 	bundleFile   BundleFile
+-	updatedAt    time.Time
++	updatedAt    atomic.Pointer[time.Time]
++	updateGate   sync.Mutex
++	phase        atomic.Int32
+ 	hash         utils.HashType
+ 	parser       Parser[V]
+ 	interval     time.Duration
+@@ -50,7 +53,15 @@
+ }
+ 
+ func (f *Fetcher[V]) UpdatedAt() time.Time {
+-	return f.updatedAt
++	if t := f.updatedAt.Load(); t != nil {
++		return *t
++	}
++	return time.Time{}
++}
++
++// Luma: report only coarse states. Transport errors may contain subscription credentials.
++func (f *Fetcher[V]) ResourceStatus() (time.Time, string) {
++	return f.UpdatedAt(), [...]string{"ready", "fetching", "checking", "network", "invalid"}[f.phase.Load()]
+ }
+ 
+ func (f *Fetcher[V]) Initial() (V, error) {
+@@ -59,7 +70,7 @@
+ 		buf, err := os.ReadFile(f.vehicle.Path())
+ 		modTime := stat.ModTime()
+ 		contents, _, err := f.loadBuf(buf, utils.MakeHash(buf), false)
+-		f.updatedAt = modTime // reset updatedAt to file's modTime
++		f.updatedAt.Store(&modTime) // reset updatedAt to file's modTime
+ 
+ 		if err == nil {
+ 			err = f.startPullLoop(time.Since(modTime) > f.interval)
+@@ -81,7 +92,7 @@
+ 				modTime = stat.ModTime()
+ 			}
+ 			contents, _, err := f.loadBuf(buf, utils.MakeHash(buf), true)
+-			f.updatedAt = modTime // reset updatedAt to file's modTime
++			f.updatedAt.Store(&modTime) // reset updatedAt to file's modTime
+ 
+ 			if err == nil {
+ 				log.Infoln("[Provider] %s extract successful from bundle file", f.Name())
+@@ -114,12 +125,32 @@
+ }
+ 
+ func (f *Fetcher[V]) Update() (V, bool, error) {
+-	buf, hash, err := f.vehicle.Read(f.ctx, f.hash)
++	f.updateGate.Lock()
++	defer f.updateGate.Unlock()
++	if err := f.ctx.Err(); err != nil {
++		return lo.Empty[V](), false, err
++	}
++	f.phase.Store(1)
++	f.loadBufMutex.Lock()
++	prev := f.hash
++	f.loadBufMutex.Unlock()
++	buf, hash, err := f.vehicle.Read(f.ctx, prev)
+ 	if err != nil {
++		f.phase.Store(3)
+ 		f.backoff.AddAttempt() // add a failed attempt to backoff
+ 		return lo.Empty[V](), false, err
+ 	}
+-	return f.loadBuf(buf, hash, f.vehicle.Type() != P.File)
++	f.phase.Store(2)
++	if err := f.ctx.Err(); err != nil {
++		return lo.Empty[V](), false, err
++	}
++	value, same, err := f.loadBuf(buf, hash, f.vehicle.Type() != P.File)
++	if err != nil {
++		f.phase.Store(4)
++	} else {
++		f.phase.Store(0)
++	}
++	return value, same, err
+ }
+ 
+ func (f *Fetcher[V]) SideUpdate(buf []byte) (V, bool, error) {
+@@ -135,7 +166,7 @@
+ 		if updateFile {
+ 			_ = os.Chtimes(f.vehicle.Path(), now, now)
+ 		}
+-		f.updatedAt = now
++		f.updatedAt.Store(&now)
+ 		f.backoff.Reset() // no error, reset backoff
+ 		return lo.Empty[V](), true, nil
+ 	}
+@@ -156,7 +187,7 @@
+ 			return lo.Empty[V](), false, err
+ 		}
+ 	}
+-	f.updatedAt = now
++	f.updatedAt.Store(&now)
+ 	f.hash = hash
+ 
+ 	if f.onUpdate != nil {
+@@ -175,7 +206,7 @@
+ }
+ 
+ func (f *Fetcher[V]) pullLoop(forceUpdate bool) {
+-	initialInterval := f.interval - time.Since(f.updatedAt)
++	initialInterval := f.interval - time.Since(f.UpdatedAt())
+ 	if initialInterval > f.interval {
+ 		initialInterval = f.interval
+ 	}
+--- a/rules/provider/provider.go
++++ b/rules/provider/provider.go
+@@ -7,6 +7,7 @@
+ 	"io"
+ 	"runtime"
+ 	"strings"
++	"sync"
+ 	"time"
+ 
+ 	"github.com/metacubex/mihomo/common/pool"
+@@ -60,8 +61,15 @@
+ }
+ 
+ type baseProvider struct {
+-	behavior P.RuleBehavior
+-	strategy ruleStrategy
++	behavior   P.RuleBehavior
++	strategy   ruleStrategy
++	strategyMu sync.RWMutex
++}
++
++func (bp *baseProvider) currentStrategy() ruleStrategy {
++	bp.strategyMu.RLock()
++	defer bp.strategyMu.RUnlock()
++	return bp.strategy
+ }
+ 
+ func (bp *baseProvider) Type() P.ProviderType {
+@@ -73,15 +81,16 @@
+ }
+ 
+ func (bp *baseProvider) Count() int {
+-	return bp.strategy.Count()
++	return bp.currentStrategy().Count()
+ }
+ 
+ func (bp *baseProvider) Match(metadata *C.Metadata, helper C.RuleMatchHelper) bool {
+-	return bp.strategy != nil && bp.strategy.Match(metadata, helper)
++	strategy := bp.currentStrategy()
++	return strategy != nil && strategy.Match(metadata, helper)
+ }
+ 
+ func (bp *baseProvider) Strategy() any {
+-	return bp.strategy
++	return bp.currentStrategy()
+ }
+ 
+ type ruleSetProvider struct {
+@@ -110,7 +119,7 @@
+ 			Behavior:    rp.behavior.String(),
+ 			Format:      rp.format.String(),
+ 			Name:        rp.Fetcher.Name(),
+-			RuleCount:   rp.strategy.Count(),
++			RuleCount:   rp.Count(),
+ 			Type:        rp.Type().String(),
+ 			UpdatedAt:   rp.UpdatedAt(),
+ 			VehicleType: rp.VehicleType().String(),
+@@ -131,7 +140,9 @@
+ 	}
+ 
+ 	onUpdate := func(strategy ruleStrategy) {
++		rp.strategyMu.Lock()
+ 		rp.strategy = strategy
++		rp.strategyMu.Unlock()
+ 		tunnel.RuleUpdateCallback().Emit(rp)
+ 	}
+ 

@@ -1,0 +1,1746 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Luma · 代理控制台</title>
+    <link rel="icon" href="mark.svg" />
+    <link rel="stylesheet" href="app.css" />
+    <script defer src="regions.js"></script>
+    <script defer src="jsQR.js"></script>
+    <script defer src="locale.js"></script>
+    <script defer src="legal.js"></script>
+    <script defer src="health.js"></script>
+    <script defer src="dashboard.js"></script>
+    <script defer src="organizer.js"></script>
+    <script defer src="sync.js"></script>
+    <script defer src="composer.js"></script>
+    <script defer src="automation.js"></script>
+    <script defer src="workbench.js"></script>
+    <script defer src="profile-editor.js"></script>
+    <script defer src="node-workshop.js"></script>
+    <script defer src="mobile-flow.js"></script>
+    <script defer src="folders.js"></script>
+    <script defer src="app.js"></script>
+    <script defer src="qr.js"></script>
+  </head>
+  <body class="initializing overviewPage">
+    <section id="welcome" hidden aria-labelledby="welcomeTitle">
+      <article>
+        <div class="cap">
+          <div class="welcomeBrand"><img src="mark.svg" alt="" />Luma</div>
+          <button id="welcomeLanguage" class="link"></button>
+        </div>
+        <h1 id="welcomeTitle"></h1>
+        <p id="welcomeIntro"></p>
+        <div id="disclosureList"></div>
+        <div class="legalLinks">
+          <button class="link" data-legal="privacy"></button
+          ><button class="link" data-legal="terms"></button>
+        </div>
+        <p id="welcomeError" role="alert" hidden></p>
+        <button class="primary" id="agree"></button>
+        <button id="decline"></button>
+      </article>
+    </section>
+    <dialog id="legalDialog" class="sheet">
+      <div class="cap">
+        <h3 id="legalTitle"></h3>
+        <button class="icon" data-dismiss aria-label="关闭"><i data-i="close"></i></button>
+      </div>
+      <div id="legalCopy"></div>
+      <button class="primary" data-dismiss id="legalClose"></button>
+    </dialog>
+    <aside>
+      <div class="brand"><img src="mark.svg" alt="" />Luma</div>
+      <nav>
+        <button data-page="home" data-short="首页" class="active">
+          <i data-i="house"></i><span>概览</span>
+        </button>
+        <button data-page="nodes" data-short="节点">
+          <i data-i="globe"></i><span>策略组</span>
+        </button>
+        <button data-page="config" data-short="订阅">
+          <i data-i="layers"></i><span id="profileTab">订阅管理</span>
+        </button>
+        <button hidden data-page="policy" data-short="规则">
+          <i data-i="sliders"></i><span>规则与覆写</span>
+        </button>
+        <button hidden data-page="streams" data-short="连接">
+          <i data-i="activity"></i><span>连接管理</span>
+        </button>
+        <button class="desktopOnly" hidden data-page="journal" data-short="日志">
+          <i data-i="journal"></i><span>实时日志</span>
+        </button>
+        <button class="desktopOnly" hidden data-page="preferences" data-short="设置">
+          <i data-i="settings"></i><span>偏好设置</span>
+        </button>
+        <button hidden id="moreButton" aria-haspopup="dialog" aria-controls="moreSheet" aria-expanded="false">
+          <i data-i="grid"></i><span>更多</span>
+        </button>
+      </nav>
+      <div id="core">
+        <i data-i="cpu"></i><span>mihomo<small id="version">读取中</small></span>
+      </div>
+    </aside>
+    <dialog id="moreSheet" class="sheet" aria-labelledby="moreTitle">
+      <div class="cap">
+        <h3 id="moreTitle">更多</h3>
+        <button class="icon" data-dismiss aria-label="关闭" autofocus><i data-i="close"></i></button>
+      </div>
+      <div id="morePages"></div>
+      <section id="moreNetwork"><h4>网络工具</h4></section>
+      <section><h4>应用</h4><div id="moreApp"><button id="moreAssets"><i data-i="globe"></i>地区库管理</button><button id="morePrivacy"><i data-i="shield"></i>DNS 与隐私</button></div></section>
+    </dialog>
+    <main>
+      <header>
+        <h1 id="heading">概览</h1>
+        <div class="tools">
+          <div class="tag"><i id="device" data-i="monitor"></i><span id="platform">本机</span></div>
+          <button class="icon" id="customize" title="个性化与工具" aria-label="个性化与工具" disabled><i data-i="palette"></i><span>个性化与工具</span></button>
+          <button class="icon" id="health" title="网络诊断" aria-label="网络诊断" disabled>
+            <i data-i="activity"></i><span>网络诊断</span>
+          </button>
+          <button class="icon" id="help" aria-label="使用说明"><i data-i="help"></i><span>使用说明</span></button>
+        </div>
+      </header>
+      <div class="notice" id="failure" hidden></div>
+      <section id="home">
+        <div class="notice" id="startNotice" role="status" hidden></div>
+        <div id="connection">
+          <div id="hero">
+            <canvas id="mesh" aria-hidden="true"></canvas>
+            <div class="description">
+              <div class="pill"><b></b><span id="kind">本地代理</span></div>
+              <h2 id="status" aria-live="polite">正在读取状态</h2>
+              <div id="address"></div>
+            </div>
+            <div class="control">
+              <button id="switch" aria-label="启动代理" disabled><i data-i="power"></i></button>
+              <span id="powerText"></span>
+            </div>
+          </div>
+          <div id="vpnDetail" hidden>
+            <i data-i="shield" id="vpnSymbol"></i>
+            <div><strong id="vpnPolicy"></strong><small id="vpnScope"></small></div>
+            <button id="vpnOptions" class="link" type="button"></button>
+          </div>
+        </div>
+        <article id="routeWarning" role="status" hidden>
+          <div><i data-i="alert"></i><strong id="routeFailure"></strong></div>
+          <small>当前节点或检测站点未响应，VPN 仍在运行。</small>
+          <div class="actionPair"><button class="primary" id="switchRoute">换个节点</button>
+            <button class="secondary" id="retryDiagnosis">重新检测</button></div>
+        </article>
+        <article id="setupActions" hidden>
+          <button id="setupLink"><i data-i="link"></i><span>粘贴订阅或节点</span><i data-i="right"></i></button>
+          <button id="setupScan"><i data-i="scan"></i><span>扫一扫</span><i data-i="right"></i></button>
+          <button id="setupImage"><i data-i="picture"></i><span>从相册识别二维码</span><i data-i="right"></i></button>
+          <button id="setupFile"><i data-i="file"></i><span>导入文件</span><i data-i="right"></i></button>
+          <button id="trySample" hidden><i data-i="arrow"></i><span>试用直连示例（无远程节点）</span><i data-i="right"></i></button>
+        </article>
+        <div class="netTriple" id="quickStrip">
+          <button data-net="actions" id="netActions"><i data-i="bolt"></i><span>快捷操作</span></button>
+          <button data-net="scenes" id="netScenes"><i data-i="branches"></i><span>网络场景</span></button>
+          <button data-net="dns" id="netDNS"><i data-i="search"></i><span>DNS 分析</span></button>
+        </div>
+        <button type="button" id="updateAlert" hidden>
+          <i data-i="refresh"></i
+          ><span><strong id="updateAlertTitle"></strong><small id="updateAlertBody"></small></span
+          ><i data-i="right"></i>
+        </button>
+        <div id="vpnNotice" hidden>
+          <i data-i="activity"></i>
+          <div><strong id="vpnNoticeTitle"></strong><small id="vpnNoticeBody"></small></div>
+        </div>
+        <article id="dashboard" hidden>
+          <div class="dashGrid">
+            <button class="dashItem" id="dashRoute">
+              <span><i data-i="globe"></i><span id="routeGroup">策略组</span><i data-i="right"></i></span>
+              <strong id="routeValue" aria-live="polite">—</strong>
+              <small id="routeQuality"></small>
+              <span id="routeAction" hidden></span>
+            </button>
+            <button class="dashItem" id="dashUsage">
+              <span><i data-i="activity"></i><span id="dayLabel">今日流量</span><i data-i="right"></i></span>
+              <strong id="dayValue">—</strong>
+              <small id="dayBreakdown"></small>
+            </button>
+            <button class="dashItem" id="openPrivacy">
+              <span><i data-i="shield"></i>DNS 与隐私<i data-i="right"></i></span>
+              <strong id="privacyLevel">—</strong>
+              <small id="privacySummary"></small>
+            </button>
+          </div>
+          <button id="budgetAlert" hidden></button>
+          <button id="quotaLine" hidden>
+            <span id="quotaText"></span>
+            <progress class="usageBar" id="quotaBar" aria-label="剩余额度"></progress>
+            <span id="quotaEnd"></span>
+          </button>
+        </article>
+        <div class="access" id="access" hidden>
+          <button class="accessToggle" type="button" id="system" role="switch" aria-checked="false">
+            <i data-i="monitor"></i>
+            <span>系统代理<small id="systemHint">使用系统设置的应用</small></span
+            ><b></b>
+          </button>
+          <button class="accessToggle" type="button" id="tun" role="switch" aria-checked="false">
+            <i data-i="shield"></i>
+            <span
+              ><span id="tunLabel">TUN 模式</span
+              ><small id="tunHint">虚拟网卡 · 需要管理员授权</small></span
+            ><b></b>
+          </button>
+        </div>
+        <div class="row">
+          <article id="traffic">
+            <div class="cap">
+              <h3>实时流量</h3>
+              <button id="expandChart" class="link" aria-expanded="false" aria-controls="plot">查看曲线</button>
+              <button type="button" class="muted" id="connections">0 个连接</button>
+            </div>
+            <div class="rates">
+              <div>
+                <span class="speed down"><i data-i="down"></i>下载</span
+                ><strong id="down">0 <small>B/s</small></strong>
+              </div>
+              <div>
+                <span class="speed up"><i data-i="up"></i>上传</span
+                ><strong id="up">0 <small>B/s</small></strong>
+              </div>
+            </div>
+            <canvas id="plot" aria-label="最近 60 秒的流量曲线"></canvas>
+            <div class="captions"><span>60 秒前</span><span>现在</span></div>
+            <div class="totals">
+              <span>累计下载 <b id="downloaded">0 B</b></span
+              ><span>累计上传 <b id="uploaded">0 B</b></span>
+            </div>
+          </article>
+          <article id="modes">
+            <h3>代理模式</h3>
+            <button id="modeToggle" aria-expanded="false"><i data-i="sliders"></i>代理模式<strong id="modeName"></strong><i data-i="right"></i></button>
+            <button data-mode="rule">
+              <i data-i="sliders"></i><span>规则<small>按配置中的规则分流</small></span
+              ><b></b>
+            </button>
+            <button data-mode="global">
+              <i data-i="globe"></i><span>全局<small>使用 GLOBAL 策略组</small></span
+              ><b></b>
+            </button>
+            <button data-mode="direct">
+              <i data-i="arrow"></i><span>直连<small>不经过远程节点</small></span
+              ><b></b>
+            </button>
+          </article>
+        </div>
+        <div id="protectionNote" class="monitorNote" hidden>
+          <i data-i="shield"></i>
+          <div><strong id="protectionTitle"></strong><small id="protectionText"></small></div>
+        </div>
+        <article class="current">
+          <div class="tile"><i data-i="file"></i></div>
+          <div class="choice"><small>当前配置</small><strong id="profileName">—</strong></div>
+          <span id="hint" class="muted"></span>
+          <button class="secondary" id="manage">
+            <span id="manageLabel">管理配置</span><i data-i="right"></i>
+          </button>
+        </article>
+        <button class="dbEntry" id="openAssets" hidden>
+          <i data-i="layers"></i><span>地区库管理<small id="assetSummary">GeoIP · GeoSite · ASN</small></span><i data-i="right"></i>
+        </button>
+      </section>
+      <section id="nodes" hidden>
+        <article id="empty">
+          <i data-i="branches"></i>
+          <h3>启动代理后查看策略组</h3>
+          <p>可切换节点，或点按测速图标测试单个节点的延迟。</p>
+          <button class="primary" id="backHome">前往概览</button>
+        </article>
+        <div id="latencyHead" class="cap" hidden>
+          <span id="groupCount"></span>
+          <button id="nodeOptions" class="optionsToggle" aria-expanded="false" aria-controls="regionFilter arrange sortTools batchHint" aria-label="筛选与排序">
+            <i data-i="sliders"></i><span>筛选与排序</span>
+          </button>
+          <button class="icon" id="refresh" aria-label="刷新策略组"><i data-i="refresh"></i></button>
+          <button id="testAll" aria-label="测试全部节点延迟" aria-describedby="latencyHint" hidden>
+            <i data-i="bolt"></i>
+          </button>
+        </div>
+        <p class="muted" id="latencyHint" hidden></p>
+        <details id="latencyReport" hidden>
+          <summary>
+            <span id="latencyStatus" role="status"></span><i data-i="right"></i>
+            <progress id="latencyProgress" aria-label="测速进度" hidden></progress>
+          </summary>
+          <div id="latencyResults"></div>
+          <button class="link" id="latencyMore" hidden></button>
+        </details>
+        <div id="nodeBody" hidden>
+          <div class="monitorNote" id="speedNote" hidden>
+            <i data-i="down"></i>
+            <div>
+              <strong id="speedTitle"></strong>
+              <progress class="usageBar" id="speedProgress" aria-label="下载测试进度"></progress>
+              <small id="speedStatus" role="status"></small>
+            </div>
+            <button class="link" id="stopSpeed">取消</button>
+          </div>
+          <p id="nodeTip" class="muted"></p>
+          <p id="batchHint" class="muted">
+            每份配置可为最多 6 个策略组开启智能选路，各组排队检测。
+          </p>
+          <div class="monitorNote" id="monitorNote" hidden>
+            <i data-i="shield"></i>
+            <div><strong id="monitorGroup"></strong><small id="monitorStatus"></small></div>
+            <button class="link" id="stopMonitor">关闭</button>
+          </div>
+          <div id="watchList" hidden></div>
+          <div id="nodeTools">
+            <label class="searchBox"
+              ><i data-i="search"></i
+              ><input
+                id="searchNodes"
+                type="search"
+                placeholder="搜索节点或地区"
+                aria-label="搜索节点或地区"
+            /></label>
+            <button class="secondary" id="onlyStars" aria-pressed="false" title="只显示收藏节点">
+              <i data-i="star"></i><span>收藏</span>
+            </button>
+            <select id="regionFilter" aria-label="筛选地区">
+              <option value="">全部地区</option>
+            </select>
+            <div id="arrange" class="policyTabs" role="group" aria-label="节点排列">
+              <button id="byRegion" aria-pressed="true">按地区</button>
+              <button id="bySource" aria-pressed="false">原顺序</button>
+            </div>
+          </div>
+          <div class="organizeRow" id="sortTools">
+            <select id="nodeSort" aria-label="节点排序">
+              <option value="default">默认排序</option><option value="name">名称</option><option value="region">地区</option>
+              <option value="kind">协议</option><option value="delay">延迟从低到高</option><option value="speed">速度从高到低</option><option value="failures">连续失败优先</option>
+            </select>
+            <select id="nodeFilter" aria-label="节点筛选"><option value="">全部节点</option><option value="similar">疑似重复</option><option value="failed">连续失败 ≥ 3</option></select>
+            <label class="tick"><input type="checkbox" id="pinStars">收藏置顶</label>
+          </div>
+          <div id="groups"></div>
+          <article id="noNodes" hidden>
+            <h3>没有匹配的节点</h3>
+            <button id="clearNodes" class="secondary">清除筛选</button>
+          </article>
+          <small id="regionNote" class="muted"
+            >地区根据节点名称推测，仅供参考。筛选不改变整组测速和优选范围。</small
+          >
+        </div>
+      </section>
+      <section id="config" hidden>
+        <article id="draftNotice" hidden>
+          <div><strong>上次编辑还没保存</strong><small>恢复后可以继续编辑，保存前不会生效。</small></div>
+          <button class="link" id="discardOldDraft">删除草稿</button><button class="secondary" id="recoverDraft">恢复草稿</button>
+        </article>
+        <input hidden type="file" id="qrFile" accept="image/png,image/jpeg,image/gif,image/webp" />
+        <div id="qrDrop" hidden><i data-i="scan"></i>松开以识别二维码</div>
+        <div id="library" hidden>
+          <div class="cap profileHeader">
+            <div>
+              <h3 id="profileCount">我的配置</h3>
+              <small id="profileTip">点按名称查看详情</small>
+            </div>
+            <button id="profileOptions" class="optionsToggle" aria-expanded="false" aria-controls="sourceActions librarySync profileFilter profileOrder">
+              <i data-i="sliders"></i><span>工具与筛选</span><i data-i="right"></i>
+            </button>
+            <div class="qrActions">
+              <button class="secondary" id="quickScan" hidden><i data-i="scan"></i>扫一扫</button>
+              <button class="secondary" id="quickQR"><i data-i="picture"></i><span>识别二维码</span></button>
+              <button class="primary" id="newProfile"><i data-i="plus"></i><span>导入配置</span></button>
+            </div>
+          </div>
+          <div class="sourceActions" id="sourceActions"><button class="secondary" id="newMix"><i data-i="layers"></i>组合配置</button>
+          <button class="secondary" id="compareProfiles"><i data-i="activity"></i>配置对比</button>
+          <button class="secondary" id="openResources"><i data-i="activity"></i>订阅资源中心</button>
+          </div>
+          <button class="syncEntry" id="librarySync"><i data-i="cloud"></i><span>WebDAV 同步</span><small id="davBadge">加密同步多台设备的配置</small><i data-i="right"></i></button>
+          <div id="profileTools">
+            <div class="librarySearch">
+            <label class="searchBox">
+              <i data-i="search"></i>
+              <input
+                type="search"
+                id="profileSearch"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="搜索配置、分组或节点"
+                aria-label="搜索配置、分组或节点"
+              />
+            </label>
+            <button class="secondary" id="newFolder" title="新建分组" aria-label="新建分组"><i data-i="folderPlus"></i><span>新建分组</span></button>
+            </div>
+            <select id="profileFilter" aria-label="筛选配置">
+              <option value="">全部配置</option>
+              <option value="remote">HTTPS 订阅</option>
+              <option value="local">本地配置</option>
+              <option value="failed">更新失败</option>
+              <option value="expiring">七天内到期</option>
+              <option value="expired">已过期</option>
+            </select>
+            <select id="profileOrder" aria-label="配置排序">
+              <option value="default">原顺序</option>
+              <option value="updated">最近更新</option>
+              <option value="expires">最早到期</option>
+              <option value="name">按名称排序</option>
+            </select>
+          </div>
+          <div id="folderProgress" hidden><span id="folderStatus" role="status"></span><button id="stopFolderRefresh" class="link">停止</button></div>
+          <article id="noProfiles" hidden>
+            <h3>没有匹配的配置</h3>
+            <button class="secondary" id="resetProfiles">清除筛选</button>
+          </article>
+          <div id="profiles"></div>
+          <p class="muted" id="manualUpdates" hidden>
+            iOS 仅支持手动更新。请先断开 VPN，再切换、更新或编辑配置。
+          </p>
+          <p class="muted" id="libraryNote">
+            编辑 HTTPS 订阅可设置更新间隔。自动更新仅在 Luma
+            运行时执行，更新失败会保留上次可用的内容。
+          </p>
+        </div>
+        <article id="locked" hidden>
+          <i data-i="file"></i>
+          <h3>代理正在运行</h3>
+          <p>先停止代理，再修改配置。</p>
+          <button class="secondary" id="liveResources" hidden>订阅资源中心</button>
+          <button id="stopFirst" class="primary">停止并编辑</button>
+        </article>
+        <article id="editor" hidden>
+          <section id="profilePreview" aria-live="polite" hidden>
+            <div class="reviewSource"><i data-i="file"></i><div><small id="reviewLocation">导入预览</small><div id="reviewName"></div></div></div>
+            <div class="reviewCheck"><i id="reviewSymbol"></i><strong id="profileCheckResult"></strong></div>
+            <small id="reviewInfo"></small>
+            <button class="secondary" id="reviewRetry" hidden>重新读取</button>
+            <button class="secondary" id="reviewNodes" aria-describedby="reviewInfo" hidden></button>
+            <button class="link" id="editRaw">查看原文和高级设置<i data-i="right"></i></button>
+          </section>
+          <div class="cap editorHeading">
+            <h3 id="editorTitle">导入配置</h3>
+            <button id="manageNodes" class="secondary" hidden><i data-i="layers"></i><span>节点管理</span></button>
+          </div>
+          <div class="editorLayout">
+            <div class="editorSource">
+              <div class="line">
+                <label>配置名称<input id="name" maxlength="60" autocomplete="off" /></label>
+                <label id="portField"
+                  >混合端口<input type="number" id="port" min="1024" max="65535"
+                /></label>
+              </div>
+              <div class="cap qrField">
+                <label for="url">HTTPS 订阅地址</label>
+                <div class="qrActions">
+                  <button class="link" id="scanQR" hidden><i data-i="scan"></i>扫一扫</button>
+                  <button class="link" id="chooseQR"><i data-i="picture"></i><span>识别二维码</span></button>
+                </div>
+              </div>
+              <div class="line">
+                <input
+                  id="url"
+                  aria-label="订阅地址"
+                  placeholder="https://…"
+                  type="text"
+                  inputmode="url"
+                  autocapitalize="off"
+                  autocorrect="off"
+                  spellcheck="false"
+                  autocomplete="off"
+                /><button class="secondary" id="pull">读取订阅</button>
+              </div>
+              <div class="scheduleField" id="scheduleField" hidden>
+                <label for="hours"
+                  >自动更新<small>内容有变化时，当前配置会重新加载并断开已有连接。</small></label
+                >
+                <select id="hours">
+                  <option value="0">仅手动</option>
+                  <option value="1">每小时</option>
+                  <option value="6">每 6 小时</option>
+                  <option value="12">每 12 小时</option>
+                  <option value="24">每天</option>
+                  <option value="72">每 3 天</option>
+                  <option value="168">每周</option>
+                </select>
+              </div>
+              <p class="muted" id="storeRules" hidden></p>
+              <div class="sourceNotice"><i data-i="shield"></i><p id="privacy">仅导入可信来源。订阅地址和配置内容会以明文保存在本机。</p></div>
+              <div class="draftTools"><small role="status" id="draftStatus"></small><button class="link" id="enableDraft" hidden>开启加密草稿</button>
+                <button id="sample" class="link">载入直连示例</button></div>
+            </div>
+            <div class="editorBody">
+              <div class="cap codeHeader">
+                <label for="yaml">配置内容</label>
+                <div>
+                  <label class="link" id="fileLabel" for="file" tabindex="0" role="button"><i data-i="upload"></i>选择文件</label>
+                  <input type="file" id="file" accept=".yaml,.yml,.txt,.json" hidden />
+                  <button class="link" id="parseLinks"><i data-i="link"></i>识别链接</button>
+                </div>
+              </div>
+              <div class="codePanel">
+                <div class="codeFrame">
+                  <div class="codeGutter" aria-hidden="true"><div id="lineNumbers"></div></div>
+                  <textarea id="yaml" spellcheck="false" wrap="off" autocorrect="off" autocapitalize="off"
+                    autocomplete="off" aria-describedby="codeStats editorFeedback"
+                    placeholder="粘贴节点链接、Base64、sing-box / V2Ray JSON 或 YAML"></textarea>
+                </div>
+                <div class="cap codeFooter">
+                  <small id="codeStats"></small>
+                  <button class="link" id="wrapDraft" aria-pressed="false" title="长行自动换行，定位时恢复行号">换行</button>
+                  <button class="link" id="checkDraft"><i data-i="check"></i><span>检查格式</span></button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div id="editorFeedback" role="status" hidden>
+            <i id="feedbackIcon"></i>
+            <div><strong id="feedbackTitle"></strong><small id="feedbackHint"></small></div>
+            <button class="link" id="locateIssue" hidden></button>
+            <div id="errorTools" hidden>
+              <button class="link" id="repairIndent" hidden>预览缩进修复</button>
+              <button class="link" id="reviewBatch" hidden>逐条检查</button>
+              <button class="link" id="copyEditorError">复制脱敏提示</button>
+            </div>
+          </div>
+          <button class="primary" id="saveStart" hidden>保存并启动 VPN</button>
+          <div class="cap">
+            <button id="cancelEdit" class="secondary">取消</button
+            ><button class="primary" id="save">校验并保存</button>
+          </div>
+        </article>
+      </section>
+      <section id="policy" hidden>
+        <div class="cap panelTitle">
+          <div class="policyIdentity">
+            <h3 id="policyName">当前配置</h3>
+            <small id="policyHint">从上至下匹配，先使用本地规则</small>
+          </div>
+          <div class="tools actions">
+            <button class="icon" id="reloadPolicy" title="重新载入" aria-label="重新载入规则">
+              <i data-i="refresh"></i></button
+            ><button class="primary" id="savePolicy" disabled>应用更改</button>
+          </div>
+        </div>
+        <div class="policyTabs" role="group" aria-label="配置分区">
+          <button data-policy="extraRules" aria-pressed="true">本地规则</button>
+          <button data-policy="baseRules" aria-pressed="false">原始规则</button>
+          <button data-policy="ruleSets" aria-pressed="false">规则集</button>
+          <button data-policy="overrides" aria-pressed="false">配置覆写</button>
+        </div>
+        <div class="ruleTools">
+          <button class="secondary" id="inspectRules"><i data-i="check"></i>检查与测试</button>
+          <button class="secondary" id="importRules"><i data-i="upload"></i>批量导入</button>
+          <button class="secondary" id="manageRules"><i data-i="layers"></i>批量操作</button>
+          <button class="link" id="undoRuleBatch" hidden>撤销批量修改</button>
+        </div>
+        <div id="policyMessage" role="status" class="notice" hidden></div>
+        <article id="extraRules" class="rulesCard">
+          <div class="cap">
+            <h3 id="extraCount">优先匹配</h3>
+            <button class="secondary" id="addRule"><i data-i="plus"></i>添加规则</button>
+          </div>
+          <div id="extraList" class="ruleList"></div>
+          <div id="rulesEmpty" class="noItems">
+            <i data-i="sliders"></i>
+            <h3>还没有本地规则</h3>
+            <small>可以让一个域名直连、拒绝连接，或指定策略组。</small>
+          </div>
+        </article>
+        <article id="baseRules" class="rulesCard" hidden>
+          <div class="cap">
+            <h3 id="baseCount">原始规则</h3>
+            <button id="enableRules" class="link">恢复全部</button>
+          </div>
+          <label class="searchBox"
+            ><i data-i="search"></i
+            ><input
+              id="searchRule"
+              type="search"
+              placeholder="搜索规则、域名或策略"
+              aria-label="搜索原始规则"
+          /></label>
+          <div class="ruleList" id="baseList"></div>
+          <div class="pager" id="rulePager" hidden>
+            <button class="secondary" id="rulePrev">上一页</button><span id="rulePage"></span
+            ><button class="secondary" id="ruleNext">下一页</button>
+          </div>
+        </article>
+        <article id="ruleSets" class="rulesCard" hidden>
+          <div class="cap">
+            <h3 id="setCount">本地规则集</h3>
+            <button class="secondary" id="newSet"><i data-i="plus"></i>添加规则集</button>
+          </div>
+          <small class="setTip">按列表顺序匹配，优先级在本地规则之后、原始规则之前。</small>
+          <div id="setList"></div>
+          <div id="emptySets" class="noItems">
+            <i data-i="layers"></i>
+            <h3>还没有本地规则集</h3>
+            <small>把多个域名或网段交给同一个策略处理。</small>
+          </div>
+          <div id="sourceSets" hidden>
+            <h3>配置自带的规则集</h3>
+            <small class="setTip">可引用这些规则集添加本地规则。原始内容随配置更新。</small>
+            <div id="providerList"></div>
+          </div>
+        </article>
+        <article id="overrides" class="rulesCard" hidden>
+          <div class="cap">
+            <h3>本地覆写</h3>
+            <button class="link" id="resetOverrides">恢复默认</button>
+          </div>
+          <div id="overrideFields"></div>
+          <label class="overrideField"
+            >DNS 模式<select id="dnsMode">
+              <option value="">继承配置</option>
+              <option value="normal">普通解析</option>
+              <option value="redir-host">Redir-Host</option>
+              <option value="fake-ip">Fake-IP</option>
+            </select></label
+          >
+          <button
+            class="accessToggle settingItem"
+            id="strictDNS"
+            role="switch"
+            aria-checked="false"
+          >
+            <i data-i="shield"></i
+            ><span
+              >加密 DNS 保护<small
+                >仅使用下方以 IP 指定的 DoH 或 DoT，覆盖原有解析策略。接管进入 TUN 或 VPN 的 53
+                端口查询，无法控制应用自带的加密 DNS。</small
+              ></span
+            ><b></b>
+          </button>
+          <label class="dnsField"
+            >主 DNS 服务器<small
+              >每行一个地址，启用保护时必填。首次开启时会为留空的主服务器填入
+              Cloudflare，可自行修改。</small
+            ><textarea
+              id="overrideDNS"
+              spellcheck="false"
+              placeholder="https://1.1.1.1/dns-query"
+            ></textarea>
+          </label>
+          <label class="dnsField"
+            >备用 DNS 服务器<small>留空时继承配置，开启保护时留空则禁用备用服务器。</small
+            ><textarea
+              id="overrideFallback"
+              spellcheck="false"
+              placeholder="tls://1.0.0.1"
+            ></textarea>
+          </label>
+        </article>
+        <p class="muted">更改只作用于当前配置，订阅更新会保留。应用时会校验配置并断开已有连接。</p>
+      </section>
+      <section id="streams" hidden>
+        <div class="cap panelTitle">
+          <div>
+            <h3 id="streamCount">当前连接</h3>
+            <small id="streamHint">查看经过本地内核的连接</small>
+          </div>
+          <button id="endAll" class="secondary destructive" disabled>断开全部</button>
+        </div>
+        <article class="feed">
+          <div class="feedTools">
+            <label class="searchBox"
+              ><i data-i="search"></i
+              ><input
+                id="findStream"
+                placeholder="查找目标、节点或规则"
+                aria-label="查找连接"
+                type="search"
+                autocomplete="off"
+                spellcheck="false"
+            /></label>
+            <select id="protocol" aria-label="网络协议">
+              <option value="">全部协议</option>
+              <option>TCP</option>
+              <option>UDP</option>
+            </select>
+          </div>
+          <div class="streamGrid streamHead">
+            <span>目标 / 来源</span><span>出口 / 匹配规则</span><span>下载 / 上传</span
+            ><span>持续时间</span><span></span>
+          </div>
+          <div class="listViewport" tabindex="0" role="region" aria-label="当前连接列表">
+            <div id="streamRows"></div>
+            <div class="noItems" id="noStreams">
+              <i data-i="activity"></i>
+              <h3>暂无连接</h3>
+              <small></small>
+            </div>
+          </div>
+          <div class="pager" id="streamPager" hidden>
+            <button class="secondary" id="streamPrev">上一页</button
+            ><span class="muted" id="streamPage"></span
+            ><button class="secondary" id="streamNext">下一页</button>
+          </div>
+        </article>
+        <p class="muted">每秒刷新一次。断开现有连接后，应用可能会自动重连。</p>
+      </section>
+      <section id="journal" hidden>
+        <div class="cap panelTitle">
+          <div>
+            <h3 class="liveLine"><b id="liveDot"></b><span id="logStatus">实时接收中</span></h3>
+            <small id="logCount">最近的客户端与内核事件</small>
+          </div>
+          <div class="tools actions">
+            <button id="pauseLog" class="secondary" aria-pressed="false">
+              <i data-i="pause"></i><span>暂停</span>
+            </button>
+            <button id="clearLog" class="icon" title="清空日志" aria-label="清空日志">
+              <i data-i="trash"></i>
+            </button>
+          </div>
+        </div>
+        <article class="feed">
+          <div class="feedTools">
+            <label class="searchBox"
+              ><i data-i="search"></i
+              ><input
+                type="search"
+                id="findLog"
+                aria-label="搜索日志"
+                placeholder="搜索来源或事件"
+                autocomplete="off"
+                spellcheck="false"
+            /></label>
+            <select id="severity" aria-label="日志级别">
+              <option value="">全部级别</option>
+              <option value="info">信息</option>
+              <option value="warn">警告</option>
+              <option value="error">错误</option>
+            </select>
+          </div>
+          <div class="logGrid logHead">
+            <span>时间</span><span>级别</span><span>来源</span><span>事件</span>
+          </div>
+          <div class="listViewport" tabindex="0" role="region" aria-label="实时日志列表">
+            <div id="logRows"></div>
+            <div class="noItems" id="noLogs" hidden>
+              <i data-i="journal"></i>
+              <h3>暂无日志</h3>
+              <small></small>
+            </div>
+          </div>
+        </article>
+        <p class="muted">仅在本次运行期间保留最近 300 条摘要。暂停只会停止界面刷新。</p>
+      </section>
+      <section id="preferences" hidden>
+        <div id="languageSetting" role="group" aria-labelledby="languageLabel">
+          <strong id="languageLabel"><i data-i="globe" aria-hidden="true"></i>界面语言</strong>
+          <div>
+            <button type="button" lang="zh-CN" data-language="zh">简体中文</button>
+            <button type="button" lang="en" data-language="en">English</button>
+          </div>
+        </div>
+        <article class="appearance">
+          <div class="cap">
+            <h3>外观</h3>
+            <i data-i="sun"></i>
+          </div>
+          <p class="muted">选择界面主题，设置会保存在本机。</p>
+          <div class="themeOptions" role="group" aria-label="主题">
+            <button data-theme="system" aria-pressed="false">
+              <span class="mockWindow autoSample"></span
+              ><span><i data-i="monitor"></i>跟随系统<b></b></span>
+            </button>
+            <button data-theme="light" aria-pressed="false">
+              <span class="mockWindow lightSample"></span
+              ><span><i data-i="sun"></i>浅色<b></b></span>
+            </button>
+            <button data-theme="dark" aria-pressed="false">
+              <span class="mockWindow darkSample"></span
+              ><span><i data-i="moon"></i>深色<b></b></span>
+            </button>
+          </div>
+        </article>
+        <article class="settingsGroup">
+          <h3 id="startupTitle">启动与订阅</h3>
+          <button
+            class="accessToggle settingItem"
+            type="button"
+            id="login"
+            role="switch"
+            aria-checked="false"
+            disabled
+          >
+            <i data-i="power"></i
+            ><span>开机自启<small id="loginHint">登录系统时打开 Luma</small></span
+            ><b></b>
+          </button>
+          <label id="refreshLine" class="settingItem" hidden>
+            <i data-i="activity"></i>
+            <span>界面刷新频率<small id="refreshHint"></small></span>
+            <select id="refreshPolicy" aria-label="界面刷新频率" disabled>
+              <option value="auto">跟随省电模式</option>
+              <option value="normal">标准刷新</option>
+              <option value="reduced">低频刷新</option>
+            </select>
+          </label>
+          <label id="autoLine" class="settingItem" hidden>
+            <i data-i="play"></i
+            ><span>启动时自动连接<small id="autoHint">仅在下次打开应用时生效</small></span>
+            <select id="autoMode" aria-label="启动时自动连接方式"></select>
+          </label>
+          <button
+            class="accessToggle settingItem"
+            id="vpnRecovery"
+            type="button"
+            role="switch"
+            aria-checked="false"
+            hidden
+          >
+            <i data-i="refresh"></i><span>VPN 异常自动恢复<small id="recoveryHint"></small></span
+            ><b></b>
+          </button>
+          <button class="settingItem" id="appScope" type="button" hidden>
+            <i data-i="grid"></i
+            ><span>分应用代理<small id="scopeHint">全部应用、仅代理所选或排除所选</small></span
+            ><i data-i="right"></i>
+          </button>
+          <button
+            class="accessToggle settingItem"
+            type="button"
+            id="updateAlerts"
+            role="switch"
+            aria-checked="false"
+            hidden
+          >
+            <i data-i="bell"></i><span>订阅失败通知<small id="alertsHint"></small></span><b></b>
+          </button>
+          <button class="settingItem" id="notificationSettings" type="button" hidden>
+            <i data-i="settings"></i><span>打开系统通知设置</span><i data-i="right"></i>
+          </button>
+          <button
+            class="accessToggle settingItem"
+            type="button"
+            id="unmeteredUpdates"
+            role="switch"
+            aria-checked="false"
+            hidden
+          >
+            <i data-i="globe"></i><span>仅非计费网络自动更新<small id="unmeteredHint"></small></span
+            ><b></b>
+          </button>
+          <button class="settingItem" id="showSubs" type="button">
+            <i data-i="refresh"></i
+            ><span
+              >订阅定时更新<small id="scheduleSummary"
+                >可为每份 HTTPS 订阅设置独立更新间隔</small
+              ></span
+            ><i data-i="right"></i>
+          </button>
+        </article>
+        <article class="settingsGroup" id="protectionCard" hidden>
+          <h3>网络保护</h3>
+          <button class="accessToggle settingItem" id="guard" role="switch" aria-checked="false">
+            <i data-i="shield"></i><span>阻止内核直连<small id="guardHint"></small></span><b></b>
+          </button>
+          <button class="settingItem" id="vpnSettings" hidden>
+            <i data-i="sliders"></i>
+            <span
+              >系统 VPN 设置<small
+                >在 Luma 的 VPN 设置里开启「始终开启 VPN」和「阻止未使用 VPN
+                的连接」，隧道断开时也会阻断网络。排除的应用可能无法联网。</small
+              ></span
+            ><i data-i="right"></i>
+          </button>
+          <button class="settingItem" id="quickTile" hidden>
+            <i data-i="grid"></i><span>添加快捷开关<small id="tileHint" role="status">从系统快捷设置连接或断开 VPN。首次连接需要在应用内授权。</small></span>
+            <i data-i="right"></i>
+          </button>
+        </article>
+        <article class="updates" id="serviceCard" hidden>
+          <div class="cap">
+            <h3>TUN 常驻服务</h3>
+            <button id="refreshService" class="icon" aria-label="刷新服务状态">
+              <i data-i="refresh"></i>
+            </button>
+          </div>
+          <div class="serviceLine">
+            <div>
+              <strong id="serviceState" role="status">正在检查服务…</strong>
+              <small id="serviceHint">可选安装。未安装时，每次打开 TUN 都需要系统授权。</small>
+            </div>
+            <button id="changeService" class="secondary" disabled>安装服务</button>
+          </div>
+          <button
+            class="accessToggle settingItem"
+            id="tunRecovery"
+            type="button"
+            role="switch"
+            aria-checked="false"
+            disabled
+          >
+            <i data-i="refresh"></i><span>TUN 异常自动恢复<small id="tunRecoveryHint"></small></span
+            ><b></b>
+          </button>
+          <small id="serviceError" role="alert" hidden></small>
+        </article>
+        <article class="settingsGroup" id="dataTools">
+          <h3>数据与备份</h3>
+          <button class="settingItem" id="viewHistory">
+            <i data-i="activity"></i
+            ><span>流量历史<small>按配置查看本机最近 30 天的流量</small></span
+            ><i data-i="right"></i>
+          </button>
+          <button class="settingItem" id="vaultTools" hidden><i data-i="shield"></i><span>本机配置加密<small id="vaultStatus"></small></span><i data-i="right"></i></button>
+          <button class="settingItem" id="syncTools"><i data-i="cloud"></i><span>WebDAV 同步<small>加密同步多台设备的配置</small></span><i data-i="right"></i></button>
+          <button class="settingItem" id="backupTools">
+            <i data-i="shield"></i><span>备份与恢复<small>加密导出订阅、收藏和分流规则</small></span
+            ><i data-i="right"></i>
+          </button>
+        </article>
+        <article class="updates" id="updater">
+          <div class="cap">
+            <h3>应用更新</h3>
+            <span class="muted">v1.1.0-beta.27</span>
+          </div>
+          <small id="updateStatus" role="status">填入已发布的 HTTPS 清单地址，手动检查新版。</small>
+          <div class="line">
+            <input
+              type="url"
+              id="updateURL"
+              autocomplete="off"
+              spellcheck="false"
+              aria-label="更新清单地址"
+              placeholder="https://…/latest.json"
+            /><button id="checkUpdate" class="secondary">检查更新</button>
+          </div>
+          <button class="accessToggle settingItem" id="autoUpdate" type="button" role="switch" aria-checked="false" disabled>
+            <i data-i="refresh"></i><span id="autoUpdateLabel">每天自动检查新版<small>先验证更新源，仅提醒，不自动安装</small></span><b></b>
+          </button>
+          <button class="primary" id="downloadUpdate" hidden>下载并校验</button>
+          <button class="primary" id="installUpdate" hidden>退出并安装</button>
+          <button class="secondary" id="openUpdates" hidden>打开下载目录</button>
+        </article>
+        <article class="settingsGroup aboutApp">
+          <img src="mark.svg" alt="" />
+          <div>
+            <strong id="productName">Luma Desktop</strong><small id="buildInfo">1.1.0-beta.27 (44)</small>
+          </div>
+          <button class="secondary" id="aboutHelp">使用说明</button>
+        </article>
+      </section>
+    </main>
+    <dialog id="setEditor">
+      <div class="cap">
+        <h3 id="setTitle">添加规则集</h3>
+        <button class="icon" id="closeSet" aria-label="关闭规则集"><i data-i="close"></i></button>
+      </div>
+      <label
+        >名称<input id="setName" maxlength="64" placeholder="例如 工作网站" autocomplete="off"
+      /></label>
+      <div class="setFields">
+        <label
+          >类型<select id="setKind">
+            <option value="domain">域名</option>
+            <option value="ipcidr">IP 网段</option>
+            <option value="classical">混合规则</option>
+          </select></label
+        >
+        <label>执行策略<select id="setTarget"></select></label>
+      </div>
+      <label>HTTPS 地址（可选）</label>
+      <div class="line">
+        <input
+          id="setURL"
+          type="url"
+          aria-label="规则集地址"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="https://…/rules.yaml"
+        /><button id="readSet" class="secondary">读取</button>
+      </div>
+      <label id="setSchedule" hidden
+        >自动更新<select id="setHours"></select
+        ><small>启用后将用远程内容替换手动修改，内容变化时会重载配置。</small></label
+      >
+      <label>规则内容<textarea spellcheck="false" id="setBody" wrap="off"></textarea></label>
+      <small class="setTip" id="setFormat"></small>
+      <small class="setTip">每行一条。读取远程文本或 YAML 会替换上方内容。仅导入可信来源。</small>
+      <p id="setError" role="alert" hidden></p>
+      <div class="cap">
+        <button class="secondary" id="discardSet">取消</button
+        ><button class="primary" id="keepSet">保存到草稿</button>
+      </div>
+    </dialog>
+    <dialog id="ruleEditor">
+      <div class="cap">
+        <h3 id="ruleTitle">添加规则</h3>
+        <button id="closeRule" class="icon" aria-label="取消编辑"><i data-i="close"></i></button>
+      </div>
+      <label
+        >规则类型<select id="ruleKind">
+          <option value="DOMAIN-SUFFIX">域名后缀</option>
+          <option value="DOMAIN">精确域名</option>
+          <option value="DOMAIN-KEYWORD">域名关键词</option>
+          <option value="IP-CIDR">IP 网段</option>
+          <option value="DST-PORT">目标端口</option>
+          <option value="PROCESS-NAME">进程名称</option>
+          <option value="RULE-SET">规则集名称</option>
+          <option value="MATCH">匹配全部</option>
+          <option value="raw">自定义 mihomo 规则</option>
+        </select></label
+      >
+      <label id="ruleMatchLabel"
+        ><span id="ruleMatchText">匹配内容</span
+        ><input
+          id="ruleMatch"
+          maxlength="2048"
+          placeholder="example.org"
+          spellcheck="false"
+          autocomplete="off"
+      /></label>
+      <label id="ruleTargetLabel">执行策略<select id="ruleTarget"></select></label>
+      <p class="muted" id="ruleExample"></p>
+      <small id="ruleFromFlow" hidden></small>
+      <div class="cap">
+        <button class="secondary" id="discardRule">取消</button
+        ><button class="primary" id="keepRule">确定</button>
+      </div>
+    </dialog>
+    <dialog id="leaveEditor">
+      <h3>放弃未应用的更改？</h3>
+      <p id="draftHint">保留草稿可以继续编辑。放弃后将重新读取已保存的规则。</p>
+      <div class="cap">
+        <button class="secondary" id="keepEditing">继续编辑</button
+        ><button class="primary danger" id="dropDraft">放弃更改</button>
+      </div>
+    </dialog>
+    <dialog id="disconnectDialog">
+      <h3>断开全部连接？</h3>
+      <p>这会中断当前所有代理连接，包括正在进行的下载。代理内核将继续运行。</p>
+      <div class="cap">
+        <button class="secondary" id="cancelEnd">取消</button
+        ><button class="primary danger" id="confirmEnd">断开全部</button>
+      </div>
+    </dialog>
+    <dialog class="sheet" id="nodeWorkshop" aria-labelledby="workTitle">
+      <div class="cap workHeader">
+        <i data-i="layers"></i><div><h3 id="workTitle">节点管理</h3><small id="workInfo"></small></div>
+        <button class="icon" id="closeWorkshop" aria-label="关闭"><i data-i="close"></i></button>
+      </div>
+      <div id="workBrowse">
+        <div class="workSearch"><input type="search" id="workFilter" placeholder="搜索名称或协议" aria-label="搜索名称或协议" autocomplete="off">
+        </div>
+        <div id="workRows"></div><button class="link" id="moreEndpoints" hidden>显示更多</button>
+        <button class="link" id="releaseNodes" hidden>全部跟随订阅</button>
+      </div>
+      <div id="workEdit" hidden>
+        <div id="nodeForm"></div>
+        <details id="nodeExtraOptions"><summary>更多参数</summary><div id="extraFields"></div></details>
+        <small id="workNote"></small>
+        <small class="probeNote">仅点「测试连接」时通过此节点访问 www.gstatic.com，最多等待 8 秒。</small>
+      </div>
+      <div id="workResult" role="status" hidden></div>
+      <div class="workActions" id="formActions" hidden>
+        <button class="secondary" id="testNode">测试连接</button>
+        <button class="primary" id="applyNode">写入草稿</button>
+      </div>
+    </dialog>
+    <dialog class="sheet" id="batchDialog" aria-labelledby="batchTitle">
+      <div class="cap"><h3 id="batchTitle">逐条检查</h3><button class="icon" data-dismiss aria-label="关闭"><i data-i="close"></i></button></div>
+      <div id="batchCounts"></div><small id="batchHelp"></small><div id="batchIssues"></div>
+      <button class="link" id="moreIssues" hidden>显示更多</button>
+      <small id="batchMessage" role="status" hidden></small>
+      <div class="workActions"><button class="secondary" id="copyBatch">复制脱敏报告</button><button class="primary" id="acceptBatch">写入草稿</button></div>
+    </dialog>
+    <dialog class="sheet" id="workConfirm" aria-labelledby="workConfirmTitle">
+      <h3 id="workConfirmTitle"></h3><p id="workConfirmDetail"></p>
+      <div class="workActions"><button class="secondary" data-dismiss>取消</button><button class="primary" id="workProceed">确认</button></div>
+    </dialog>
+    <dialog class="sheet" id="folderDialog" aria-labelledby="folderTitle">
+      <form id="folderForm">
+        <div class="cap"><h3 id="folderTitle"></h3><button type="button" class="icon" data-dismiss aria-label="关闭"><i data-i="close"></i></button></div>
+        <p id="folderNote" class="muted" hidden></p>
+        <input id="folderName" placeholder="分组名称" aria-label="分组名称" autocomplete="off" />
+        <div id="folderChoices"></div>
+        <small id="folderError" role="alert" hidden></small>
+        <div class="actionPair"><button type="button" class="secondary" data-dismiss>取消</button><button type="submit" id="folderSubmit" class="primary"></button></div>
+      </form>
+    </dialog>
+    <dialog id="profileMenu" aria-labelledby="profileMenuName">
+      <div class="profileMenuHead">
+        <strong id="profileMenuName" tabindex="-1" autofocus></strong>
+        <button data-dismiss aria-label="关闭"><i data-i="close"></i></button>
+      </div>
+      <div id="profileMenuItems"></div>
+    </dialog>
+    <dialog id="removeDialog">
+      <h3>删除此配置？</h3>
+      <p id="removeLabel"></p>
+      <div class="cap">
+        <button class="secondary" id="cancelDelete">取消</button
+        ><button class="primary danger" id="confirmDelete">删除</button>
+      </div>
+    </dialog>
+    <dialog id="serviceDialog">
+      <h3 id="serviceQuestion"></h3>
+      <p id="serviceExplain"></p>
+      <div class="cap">
+        <button class="secondary" id="cancelService">取消</button>
+        <button class="primary" id="confirmService"></button>
+      </div>
+    </dialog>
+    <dialog class="sheet" id="qrChoices" aria-labelledby="qrChoiceTitle" aria-describedby="qrChoiceNote">
+      <div class="cap">
+        <h3 id="qrChoiceTitle"></h3>
+        <button data-dismiss class="icon" aria-label="关闭"><i data-i="close"></i></button>
+      </div>
+      <small id="qrChoiceNote"></small>
+      <div id="qrMap" hidden></div>
+      <div id="qrOptions"></div>
+    </dialog>
+    <dialog class="sheet" id="qrDialog">
+      <div class="cap">
+        <h3>已识别二维码</h3>
+        <button data-dismiss class="icon" aria-label="关闭"><i data-i="close"></i></button>
+      </div>
+      <strong id="qrSummary"></strong>
+      <small id="qrNote"></small>
+      <button id="useQR" class="primary">填入编辑器</button>
+    </dialog>
+    <dialog class="sheet" id="assetDialog" aria-labelledby="assetHeading">
+      <div class="cap">
+        <h3 id="assetHeading">地区库管理</h3>
+        <button class="icon" data-dismiss aria-label="关闭"><i data-i="close"></i></button>
+      </div>
+      <small id="assetContext"></small>
+      <div id="assetItems"></div>
+      <div id="assetMeter" hidden>
+        <div class="cap"><strong id="assetStage"></strong><button class="link" id="pauseAsset">暂停</button></div>
+        <progress id="assetBar" aria-label="下载进度"></progress>
+        <small id="assetTransfer" role="status"></small>
+      </div>
+      <label>下载线路<select id="assetRoute"></select></label>
+      <small id="assetRouteNote"></small>
+      <div class="cap">
+        <strong>每周自动更新</strong>
+        <button type="button" class="secondary" id="assetAuto" role="switch" aria-checked="false"></button>
+      </div>
+      <small id="assetAutoNote"></small>
+      <small id="assetError" class="sheetError" role="alert" hidden></small>
+      <button class="primary" id="assetMissing">下载缺失的必需文件</button>
+      <small id="assetResult" role="status" hidden></small>
+    </dialog>
+    <dialog class="sheet" id="geoDialog" aria-labelledby="geoTitle">
+      <div class="cap">
+        <h3 id="geoTitle">下载地区数据</h3>
+        <button class="icon" data-dismiss aria-label="关闭"><i data-i="close"></i></button>
+      </div>
+      <small id="geoIntro"></small>
+      <div id="geoFiles"></div>
+      <div class="policyTabs" role="group" aria-label="下载方式">
+        <button id="geoViaNode" aria-pressed="false">订阅节点</button>
+        <button id="geoDirect" aria-pressed="false">直接下载</button>
+      </div>
+      <div id="geoPicker">
+        <label for="geoNode">下载节点</label>
+        <input id="geoFilter" type="search" placeholder="搜索节点" autocomplete="off" hidden />
+        <select id="geoNode"></select>
+      </div>
+      <small id="geoHint"></small>
+      <div id="geoMeter" hidden>
+        <small id="geoProgress" role="status"></small>
+        <progress id="geoBar" aria-label="下载进度"></progress>
+        <small id="geoTransfer" hidden></small>
+      </div>
+      <small class="sheetError" id="geoIssue" role="alert" hidden></small>
+      <button id="geoConfirm" class="primary">下载并继续启动</button>
+      <button id="geoCancel" class="secondary" data-dismiss>取消</button>
+    </dialog>
+    <dialog class="sheet" id="guardDialog">
+      <div class="cap">
+        <h3>阻止内核直连</h3>
+        <button data-dismiss class="icon" aria-label="关闭"><i data-i="close"></i></button>
+      </div>
+      <small
+        >对所有配置生效。经过内核的 DIRECT 和 COMPATIBLE
+        连接都会被拦截，包括局域网直连、直连规则和回退线路。请先准备可用的远程节点。</small
+      >
+      <small
+        >此开关无法阻止隧道断开、应用退出或绕过内核的流量，也不会改变系统防火墙。DNS
+        保护需在配置覆写中单独开启。</small
+      >
+      <button class="primary" id="confirmGuard">开启直连保护</button>
+    </dialog>
+    <dialog class="sheet" id="speedDialog">
+      <div class="cap">
+        <h3>下载测速</h3>
+        <button class="icon" data-dismiss aria-label="关闭"><i data-i="close"></i></button>
+      </div>
+      <label>测试节点<select id="speedNode"></select></label>
+      <label
+        >下载大小<select id="speedSize">
+          <option value="2">2 MiB</option>
+          <option value="5">5 MiB</option>
+          <option value="10">10 MiB</option>
+          <option value="20">20 MiB</option>
+        </select></label
+      >
+      <small
+        >通过所选节点访问
+        speed.cloudflare.com，测量下载正文的平均速度。会消耗套餐流量，实际用量含协议开销。最长 20
+        秒，可随时取消。</small
+      >
+      <small>测试不会切换当前线路。</small>
+      <button class="primary" id="startSpeed">开始下载测试</button>
+    </dialog>
+    <dialog class="sheet" id="monitorDialog">
+      <div class="cap">
+        <h3>智能选路</h3>
+        <button class="icon" data-dismiss aria-label="关闭"><i data-i="close"></i></button>
+      </div>
+      <strong id="monitorName"></strong>
+      <label>选路策略<select id="monitorStrategy">
+        <option value="quality">综合评分</option>
+        <option value="stable">稳定优先</option>
+        <option value="fastest">最低延迟</option>
+        <option value="failover">故障切换</option>
+      </select></label>
+      <small id="strategyHint"></small>
+      <label>候选地区<select id="monitorRegion"></select></label>
+      <div id="moreRegions" hidden></div>
+      <small id="regionHint"></small>
+      <label
+        >检测间隔<select id="monitorInterval">
+          <option value="1">每分钟</option>
+          <option value="5" selected>每 5 分钟</option>
+          <option value="10">每 10 分钟</option>
+          <option value="30">每 30 分钟</option>
+          <option value="60">每小时</option>
+        </select></label
+      >
+      <label>每轮最多检测节点数<select id="monitorLimit"><option>4</option><option>8</option><option>12</option><option selected>24</option></select></label>
+      <label>首选检测站点<select id="monitorTarget">
+        <option value="google">Google · www.gstatic.com</option>
+        <option value="cloudflare">Cloudflare · cp.cloudflare.com</option>
+        <option value="microsoft">Microsoft · www.msftconnecttest.com</option>
+        <option value="custom">自定义 HTTPS 地址</option>
+      </select></label>
+      <input type="url" id="probeURL" hidden autocomplete="off" spellcheck="false"
+        aria-label="自定义 HTTPS 地址" placeholder="https://example.org/health" maxlength="384" />
+      <label class="probeChoice"><input type="checkbox" id="useBackup" checked />失败后换站复测</label>
+      <small id="probeNote"></small>
+      <small class="sheetError" id="probeError" role="alert" hidden></small>
+      <button class="primary" id="confirmMonitor">开启智能选路</button>
+    </dialog>
+    <dialog class="sheet" id="scopeDialog">
+      <div class="cap">
+        <h3>分应用代理</h3>
+        <button class="icon" data-dismiss aria-label="关闭"><i data-i="close"></i></button>
+      </div>
+      <select id="scopeMode" aria-label="分应用模式">
+        <option value="all">全部应用</option>
+        <option value="allow">仅代理所选应用</option>
+        <option value="exclude">排除所选应用</option>
+      </select>
+      <small id="scopeInfo"></small>
+      <div id="appPicker">
+        <label class="searchBox"
+          ><i data-i="search"></i
+          ><input
+            type="search"
+            id="searchApps"
+            placeholder="搜索应用名或包名"
+            aria-label="搜索应用"
+        /></label>
+        <div class="cap">
+          <small id="scopeCount"></small><button class="link" id="clearApps">清空选择</button>
+        </div>
+        <div id="appList"></div>
+      </div>
+      <small role="alert" class="sheetError" id="scopeError" hidden></small>
+      <button class="primary" id="saveScope">保存设置</button>
+    </dialog>
+    <dialog class="sheet" id="mixDialog" aria-labelledby="mixTitle">
+      <div class="cap"><h3 id="mixTitle">组合配置</h3><button class="icon" data-dismiss aria-label="关闭"><i data-i="close"></i></button></div>
+      <div id="mixForm" class="mixStack">
+        <label>组合名称<input id="mixName" maxlength="60" autocomplete="off"></label>
+        <div class="mixBlock mixStack">
+          <div class="cap"><strong>订阅来源</strong><small id="mixCount"></small></div>
+          <label>主来源<select id="mixPrimary"></select></label>
+          <small>沿用主来源的规则和 DNS。备用来源只提供节点，名称自动加前缀。</small>
+          <div id="mixSources" class="mixList"></div>
+        </div>
+        <div class="cap"><strong>自定义策略组</strong><button class="link" id="addMixGroup">添加组</button></div>
+        <div id="mixTabs" class="mixTabs"></div>
+        <div class="mixBlock mixStack">
+          <div class="mixFields"><label>策略组名称<input id="mixGroupName" maxlength="60" autocomplete="off"></label>
+            <label>类型<select id="mixKind"><option value="select">手动选择</option><option value="url-test">自动测速</option><option value="fallback">故障转移</option><option value="load-balance">负载均衡</option></select></label></div>
+          <small id="mixKindNote"></small>
+          <small id="mixReplace" class="mixWarn" hidden></small>
+          <strong>按来源加入全部节点</strong>
+          <div id="mixAll" class="mixList"></div>
+          <div class="cap"><strong>手选节点</strong><button class="link" id="clearMixPicks">清空手选</button></div>
+          <div id="mixPicks"></div>
+          <input type="search" id="mixSearch" placeholder="搜索节点名称" autocomplete="off" aria-label="搜索节点名称">
+          <div id="mixNodes" class="mixList"></div>
+          <div class="cap"><button class="link" id="mixPrev">上一页</button><small id="mixPage"></small><button class="link" id="mixNext">下一页</button></div>
+          <button class="link" id="removeMixGroup">删除当前组</button>
+        </div>
+        <label>未命中规则时使用<select id="mixDefault"></select></label>
+        <small>保存独立快照。来源有变更时，重新打开组合并预览后更新。原订阅保持不变。</small>
+        <button class="primary" id="reviewMix">预览组合</button>
+      </div>
+      <div id="mixReview" class="mixStack" hidden>
+        <strong id="mixHeading"></strong><small id="mixContext"></small>
+        <div id="mixDelta"></div>
+        <div class="actionPair"><button class="secondary" id="mixBack">返回编辑</button><button class="primary" id="applyMix">保存组合</button></div>
+      </div>
+      <small id="mixError" role="alert" hidden></small>
+    </dialog>
+    <dialog class="sheet" id="compareDialog" aria-labelledby="compareTitle">
+      <div class="cap"><h3 id="compareTitle">配置对比</h3><button class="icon" data-dismiss aria-label="关闭"><i data-i="close"></i></button></div>
+      <label>基准配置<select id="compareA"></select></label>
+      <label>目标配置<select id="compareB"></select></label>
+      <small>按本地快照对比，不下载或切换配置。提供者内部的节点不展开。</small>
+      <div id="compareDelta" role="status"></div>
+    </dialog>
+    <dialog class="sheet" id="flowDialog">
+      <div class="cap"><h3>连接详情</h3><button class="icon" data-dismiss aria-label="关闭"><i data-i="close"></i></button></div>
+      <div id="flowInfo"></div>
+      <label>创建规则的范围<select id="flowKind"></select></label>
+      <small id="flowHint"></small>
+      <button class="primary" id="flowRule">创建分流规则</button>
+    </dialog>
+    <dialog class="sheet" id="resourceDialog">
+      <div class="cap"><h3>订阅资源中心</h3><button class="icon" data-dismiss aria-label="关闭"><i data-i="close"></i></button></div>
+      <div class="cap"><strong id="resTitle"></strong><button id="resourceReload" class="link">刷新状态</button></div>
+      <small id="resourceSummary" role="status"></small>
+      <div id="resourceRows"></div>
+      <small id="resourceNote" role="status"></small>
+      <button class="secondary" id="retryResources" hidden>重试失败项</button>
+      <button class="secondary" id="resourceGeo">管理地区库</button>
+      <small>刷新远程资源或规则集可能影响现有连接。订阅原文更新需在版本页确认。</small>
+    </dialog>
+    <dialog class="sheet" id="sourceDialog" aria-labelledby="sourceTitle">
+      <div class="cap"><h3 id="sourceTitle">导入配置</h3><button class="icon" data-dismiss aria-label="关闭"><i data-i="close"></i></button></div>
+      <button class="primary" data-source="setupLink"><i data-i="link"></i>粘贴订阅或节点</button>
+      <button class="secondary" data-source="setupScan"><i data-i="scan"></i>扫一扫</button>
+      <button class="secondary" data-source="setupImage"><i data-i="picture"></i>从相册识别二维码</button>
+      <button class="secondary" data-source="setupFile"><i data-i="file"></i>导入文件</button>
+    </dialog>
+    <dialog class="sheet" id="routePicker" aria-labelledby="pickerTitle">
+      <div class="cap"><h3 id="pickerTitle">切换节点</h3><button class="icon" data-dismiss aria-label="关闭"><i data-i="close"></i></button></div>
+      <small id="pickerGroup"></small>
+      <div id="pickerList"></div>
+      <small id="pickerMessage" role="status"></small>
+      <button class="secondary" id="allNodes">查看全部节点</button>
+    </dialog>
+    <input hidden type="file" id="sourceFile" accept=".yaml,.yml,.txt,.json" />
+    <dialog class="sheet" id="incomingDialog" aria-labelledby="importTitle">
+      <div class="cap"><h3 id="importTitle">导入订阅或节点</h3><button class="icon" data-dismiss aria-label="关闭"><i data-i="close"></i></button></div>
+      <small class="folderDestination" id="importFolder" hidden></small>
+      <div id="manualSource" hidden>
+        <label for="manualLink">粘贴内容</label>
+        <textarea id="manualLink" rows="3" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off"
+          placeholder="HTTPS 订阅、VLESS、Trojan 等节点链接" aria-describedby="importFormats"></textarea>
+        <small id="importFormats">支持单条或多行链接、Base64、sing-box / V2Ray JSON 和 mihomo YAML。</small>
+      </div>
+      <div id="nodeDestination" hidden>
+        <label for="importTarget">添加到</label>
+        <select id="importTarget" aria-describedby="incomingHint"></select>
+      </div>
+      <div id="importResult" role="status">
+        <i data-i="shield" id="importSymbol"></i>
+        <div><strong id="incomingHost"></strong><small id="incomingHint"></small></div>
+      </div>
+      <div id="importAlternatives">
+        <button class="link" id="pasteFile"><i data-i="file"></i>导入文件</button>
+        <button class="link" id="setupManual"><i data-i="edit"></i>配置编辑器</button>
+      </div>
+      <div class="actionPair"><button class="secondary" id="ignoreLink">取消</button><button id="confirmLink" class="primary" disabled>预览配置</button></div>
+    </dialog>
+    <dialog class="sheet" id="vaultDialog">
+      <div class="cap"><h3>本机配置加密</h3><button class="icon" data-dismiss aria-label="关闭"><i data-i="close"></i></button></div>
+      <div class="davNote"><i data-i="shield"></i><small id="vaultDesc"></small></div>
+      <small>加密本机配置、订阅凭据和历史快照。内核资源缓存、已有导出和流量统计不在此范围内。</small>
+      <small>启用后旧版客户端无法读取配置。重装系统、更换账户或丢失密钥后，需要从独立备份恢复。</small>
+      <label class="tick" id="vaultAgreeLine"><input type="checkbox" id="vaultAgree">我已另存并验证加密备份</label>
+      <small id="vaultError" role="status"></small>
+      <button class="primary" id="enableVault" disabled>启用本机加密</button>
+    </dialog>
+    <dialog class="sheet" id="davDialog">
+      <div class="cap"><h3>WebDAV 同步</h3><button class="icon" data-dismiss aria-label="关闭"><i data-i="close"></i></button></div>
+      <div class="davNote"><i data-i="shield"></i><small>配置先在本机加密，再写入你指定目录的 Luma-sync.luma。所有设备使用同一同步密码。</small></div>
+      <div id="davLogin" class="toolFields">
+        <label>已有的 HTTPS 目录<input id="davDir" type="url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="https://dav.example.com/Luma/"></label>
+        <div class="toolPair">
+          <label>用户名<input id="davUser" type="text" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+          <label>WebDAV 应用密码<input id="davSecret" type="password" autocomplete="off"></label>
+        </div>
+        <label>独立同步密码<input id="davKey" type="password" autocomplete="new-password" placeholder="至少 8 个字符，请另行保管"></label>
+        <small>同步订阅、节点选择、标注、收藏、规则与额度设置。保留本机端口、更新计划、流量记录和当前配置。</small>
+        <div class="actionPair"><button class="secondary" id="davTest">测试连接</button><button class="primary" id="davCompare">对比配置</button></div>
+      </div>
+      <div class="cap" id="davIdentity" hidden><strong id="davHost"></strong><button class="link" id="davBack">修改连接</button></div>
+      <small id="davMessage" role="status" hidden></small>
+      <div id="davPreview" hidden>
+        <div class="cap"><h3>逐份确认</h3><button class="link" id="davSkip">全部跳过</button></div>
+        <small id="davLast"></small>
+        <div id="davRows"></div>
+        <small id="davHelp">合并以本机为准，从云端补入缺少的收藏、标注和规则，再写回两端。跳过会保留两端现状。</small>
+        <label id="davRepeatLabel" hidden>再次输入同步密码<input id="davRepeat" type="password" autocomplete="new-password"></label>
+        <label class="tick" id="davAgreeLine" hidden><input id="davAgree" type="checkbox">确认按所选方向覆盖已有配置</label>
+        <button id="davApply" class="primary">同步所选</button>
+      </div>
+      <div id="davFollow" hidden><label class="tick"><input id="davWatch" type="checkbox">前台每 15 分钟检查云端变化</label>
+        <small>仅提醒，不自动改写。启用后账号和应用密码留在本次界面内存，停止检查或重新加载后清除。</small>
+      </div>
+    </dialog>
+    <dialog class="sheet" id="reviewDialog">
+      <div class="cap"><h3>规则检查</h3><button class="icon" data-dismiss aria-label="关闭"><i data-i="close"></i></button></div>
+      <small>仅在本机检查草稿。检查通过后，仍需点击「应用更改」。</small>
+      <div id="reviewResult" role="status"></div><div id="reviewIssues"></div>
+      <div class="toolFields" id="ruleSimulator">
+        <h3>离线分流测试</h3>
+        <label>域名或 IP<input type="text" id="traceHost" placeholder="example.com" spellcheck="false" autocomplete="off"></label>
+        <div class="toolPair"><label>端口<input type="number" id="tracePort" min="1" max="65535" value="443" inputmode="numeric"></label>
+        <label>网络类型<select id="traceNetwork"><option value="tcp">TCP</option><option value="udp">UDP</option></select></label></div>
+        <button class="primary" id="runTrace">测试匹配</button>
+        <div id="ruleTraceResult" role="status" hidden></div>
+        <small>按规则模式从上到下判断，不发起网络请求。需要 DNS、地区库、远程规则集或进程信息的条件可能无法判断。</small>
+      </div>
+    </dialog>
+    <dialog class="sheet" id="importRuleDialog">
+      <div class="cap"><h3>批量导入规则</h3><button class="icon" data-dismiss aria-label="关闭"><i data-i="close"></i></button></div>
+      <small>逐行粘贴 mihomo 规则，或粘贴含 rules 或 payload 的 YAML。重复行将跳过。</small>
+      <textarea rows="7" id="importText" spellcheck="false" aria-label="规则内容" placeholder="DOMAIN-SUFFIX,example.com,DIRECT&#10;DST-PORT,8080,REJECT"></textarea>
+      <div class="cap"><button id="openRuleFile" class="secondary"><i data-i="file"></i>选择文本文件</button><button id="copyLocalRules" class="link">复制已启用规则</button></div>
+      <input type="file" id="ruleFile" accept=".txt,.yaml,.yml,text/plain" hidden>
+      <div id="importReview" role="status" hidden></div>
+      <small>新规则会追加到本地规则末尾，排在规则集和订阅规则之前。请留意 MATCH 的位置。</small>
+      <button class="primary" id="previewImport">校验并预览</button><button class="primary" id="addImported" hidden>加入草稿</button>
+    </dialog>
+    <dialog class="sheet" id="manageRuleDialog">
+      <div class="cap"><h3>批量管理规则</h3><button class="icon" data-dismiss aria-label="关闭"><i data-i="close"></i></button></div>
+      <input type="search" id="findLocalRule" placeholder="搜索规则、域名或策略" aria-label="搜索本地规则">
+      <div class="cap"><small id="selectedRuleCount"></small><button class="link" id="selectRules">选择筛选结果</button></div>
+      <div id="ruleSelection"></div>
+      <div class="actionPair"><button id="enableSelected" class="secondary">批量启用</button><button id="disableSelected" class="secondary">批量停用</button></div>
+      <div class="actionPair"><button id="raiseSelected" class="secondary">移至顶部</button><button id="removeSelected" class="secondary destructive">移出草稿</button></div>
+    </dialog>
+    <dialog class="sheet" id="layoutDialog">
+      <div class="cap"><h3>个性化与工具</h3><button class="icon" data-dismiss aria-label="关闭"><i data-i="close"></i></button></div>
+      <div class="actionPair"><button class="secondary" id="quickUsage">流量统计</button><button class="secondary" id="quickBackup">加密备份</button></div>
+      <button class="secondary" id="quickSync"><i data-i="cloud"></i>WebDAV 同步</button>
+      <div class="organizeRow"><label>主题<select id="layoutTheme"><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></label>
+      <label class="tick"><input type="checkbox" id="compactMode">紧凑列表</label></div>
+      <label class="tick" id="pinModesRow" hidden><input type="checkbox" id="pinModes">首页常驻代理模式开关</label>
+      <div id="swatches" role="group" aria-label="强调色"></div>
+      <div><h3>概览卡片</h3><small>勾选显示，用箭头调整顺序。连接开关始终保留。</small></div>
+      <div id="homeCards"></div>
+      <div class="actionPair"><button class="secondary" id="resetLayout">恢复默认</button><button class="primary" id="saveLayout">保存外观</button></div>
+    </dialog>
+    <dialog class="sheet" id="labelDialog">
+      <div class="cap"><h3>节点详情</h3><button class="icon" data-dismiss aria-label="关闭"><i data-i="close"></i></button></div>
+      <button class="secondary" id="editNodeParams"><i data-i="edit"></i>编辑节点参数</button>
+      <div class="nodeOverview">
+        <div class="nodeIdentity">
+          <i data-i="globe"></i><div><strong id="labelName"></strong><small id="labelMetric"></small></div>
+        </div>
+        <div id="sampleBars" aria-hidden="true"></div><small id="sampleText"></small>
+      </div>
+      <div>
+        <div class="cap"><label for="nodeAlias">本地别名</label><small id="aliasCount"></small></div>
+        <input type="text" id="nodeAlias" maxlength="48" autocomplete="off" placeholder="例如，家用线路">
+      </div>
+      <div>
+        <div class="cap"><label for="nodeNote">节点备注</label><small id="noteCount"></small></div>
+        <input type="text" id="nodeNote" maxlength="200" autocomplete="off" placeholder="记录用途或使用体验">
+      </div>
+      <small>仅影响显示和搜索，保留原始节点名。清空后保存即可移除。</small>
+      <div class="labelActions">
+        <button class="secondary" id="labelExit">检测节点出口</button>
+        <button class="primary" id="saveLabel">保存标注</button>
+      </div>
+    </dialog>
+    <dialog class="sheet" id="bulkDialog">
+      <div class="cap"><h3>批量管理</h3><button class="icon" data-dismiss aria-label="关闭"><i data-i="close"></i></button></div>
+      <div class="cap"><strong id="bulkCount"></strong><button class="secondary" id="bulkAll">全选</button></div>
+      <div id="bulkList"></div>
+      <div class="actionPair"><button class="secondary" id="bulkStar">加入收藏</button><button class="secondary" id="bulkUnstar">移出收藏</button></div>
+      <button class="primary" id="bulkProbe">测试所选延迟</button>
+    </dialog>
+    <dialog class="sheet" id="backupDialog">
+      <div class="cap">
+        <h3>备份与恢复</h3>
+        <button class="icon" data-dismiss aria-label="关闭"><i data-i="close"></i></button>
+      </div>
+      <div class="policyTabs">
+        <button id="exportTab" aria-pressed="true">加密导出</button
+        ><button id="restoreTab" aria-pressed="false">从备份恢复</button>
+      </div>
+      <small id="backupHint"></small>
+      <div id="backupInput" hidden>
+        <select id="archiveSelect" hidden aria-label="本机定时备份"></select>
+        <input type="file" id="backupFile" hidden />
+        <button id="chooseBackup" class="secondary"><i data-i="file"></i>选择 .luma 文件</button>
+        <small id="backupFilename"></small>
+      </div>
+      <label
+        >备份密码<input
+          type="password"
+          id="backupPassword"
+          placeholder="至少 8 个字符"
+          autocomplete="new-password"
+      /></label>
+      <label id="passwordAgain"
+        >确认密码<input type="password" id="repeatPassword" autocomplete="new-password"
+      /></label>
+      <div id="dailyTools"><button class="secondary" id="dailyToggle"></button><small>开启后立即备份，进程运行时每 24 小时备份，保留最近 3 份。密码仅驻留内存，关闭或退出进程后需重新开启。系统休眠可能延迟备份。</small></div>
+      <div id="backupPreview" hidden>
+        <strong id="restoreCount"></strong>
+        <div id="restoreNames"></div>
+        <select id="restoreMode" aria-label="恢复方式"><option value="append">全部追加并切换</option><option value="skip">跳过已存在的配置</option><option value="merge">合并收藏、规则和标注</option><option value="replace">替换匹配的配置</option></select>
+        <small id="restoreModeHint"></small>
+        <label class="tick" id="replaceLine" hidden><input id="replaceAgree" type="checkbox">确认覆盖匹配的本机配置</label>
+      </div>
+      <small role="alert" class="sheetError" id="backupError" hidden></small>
+      <small id="backupResult" role="status" hidden></small>
+      <button class="secondary" id="openBackups" hidden>打开备份目录</button>
+      <button class="primary" id="confirmBackup">导出加密备份</button>
+    </dialog>
+    <dialog class="sheet" id="historyDialog">
+      <div class="cap">
+        <h3>流量历史</h3>
+        <button class="icon" data-dismiss aria-label="关闭"><i data-i="close"></i></button>
+      </div>
+      <div class="historyFilters">
+        <select id="historyProfile" aria-label="选择统计配置"></select>
+        <div class="policyTabs">
+          <button id="week" aria-pressed="true">7 天</button
+          ><button id="month" aria-pressed="false">30 天</button>
+        </div>
+      </div>
+      <div class="policyTabs" id="calRanges"><button data-range="today">今天</button><button data-range="week">本周</button><button data-range="month">本月</button><button data-range="cycle">本周期</button></div>
+      <div class="summary7">
+        <div><small>总流量</small><strong id="historyTotal"></strong></div>
+        <div><small class="dl">下载</small><strong id="historyDown"></strong></div>
+        <div><small class="ul">上传</small><strong id="historyUp"></strong></div>
+      </div>
+      <div id="plotWrap">
+        <div id="historyPlot" role="group" aria-label="选择日期查看流量"></div>
+        <div id="historyAxis" aria-hidden="true"></div>
+        <small id="noTraffic" hidden>这段时间还没有流量</small>
+      </div>
+      <div id="historyDetail" aria-live="polite"></div>
+      <div id="budgetInfo" hidden><small id="budgetUsed"></small><progress id="budgetBar" class="usageBar" max="100"></progress></div>
+      <div class="budgetFields">
+        <label>每月重置日<input type="number" id="resetDay" min="1" max="31" inputmode="numeric"></label>
+        <label>提醒额度 (MiB)<input type="number" id="budgetMiB" min="0" max="100000000" inputmode="numeric"></label>
+        <button class="secondary" id="saveBudget">保存</button>
+      </div>
+      <small>每月按本地日期重置，短月取月末。达到 80% 或 100% 时在概览提醒，填 0 关闭。</small>
+      <div id="sessionRanks"></div><button class="secondary" id="appMeter" hidden></button>
+      <button class="secondary" id="saveCSV">导出当前时间段 CSV</button><small id="csvResult" role="status" hidden></small>
+      <small>统计经过本机内核的流量，含直连。订阅额度以服务商记录为准。</small>
+    </dialog>
+    <dialog class="sheet" id="installDialog">
+      <div class="cap">
+        <h3>退出并安装更新？</h3>
+        <button class="icon" data-dismiss aria-label="关闭"><i data-i="close"></i></button>
+      </div>
+      <p id="installNote"></p>
+      <small>发布清单的签名与系统发布者证书相互独立，请核对系统提示。</small>
+      <button class="primary" id="confirmInstall">确认退出并安装</button>
+    </dialog>
+    <dialog class="sheet" id="privacyDialog" aria-labelledby="privacyTitle">
+      <div class="cap"><h3 id="privacyTitle">DNS 与隐私</h3>
+        <button class="icon" data-dismiss aria-label="关闭"><i data-i="close"></i></button>
+      </div>
+      <small id="vpnActivity" hidden></small>
+      <div class="auditCard">
+        <strong id="auditDNS"></strong><small id="auditDetail"></small>
+        <small id="auditIPv6"></small>
+        <div class="auditActions"><button class="link" id="privacyDNS"></button></div>
+      </div>
+      <div class="auditCard">
+        <strong id="auditRoute"></strong><small id="guardDetail"></small>
+        <small id="osProtection"></small>
+        <div class="auditActions">
+          <button class="link" id="privacyGuard"></button>
+          <button class="link" id="privacyOS" hidden>系统 VPN 设置</button>
+        </div>
+      </div>
+      <div class="auditCard">
+        <strong id="traceTitle">节点出口</strong>
+        <small id="traceNote"></small>
+        <div id="traceResult" role="status" hidden></div>
+        <button class="secondary" id="traceRun">检测节点出口</button>
+      </div>
+      <small id="auditScope"></small>
+    </dialog>
+    <dialog class="sheet" id="versionsDialog" aria-labelledby="versionsTitle">
+      <div class="cap"><h3 id="versionsTitle">订阅版本</h3>
+        <button class="icon" data-dismiss aria-label="关闭"><i data-i="close"></i></button>
+      </div>
+      <div id="versionsName"></div>
+      <div id="versionBrowse">
+        <label id="previewRouteLine">下载线路<select id="previewRoute"></select></label>
+        <button class="primary" id="fetchPreview">预览更新</button>
+        <h3>历史版本</h3>
+        <small id="historyNote"></small>
+        <div id="versionItems"></div>
+      </div>
+      <div id="versionCompare" hidden>
+        <strong id="diffTitle"></strong>
+        <div id="diffNodes"></div><div id="versionImpact"></div>
+        <small id="diffNote"></small>
+        <div class="auditActions"><button class="secondary" id="cancelVersion">返回</button>
+          <button class="primary" id="applyVersion"></button></div>
+      </div>
+      <small id="versionStatus" role="status" hidden></small>
+    </dialog>
+    <dialog id="networkDialog" class="sheet" aria-labelledby="networkTitle">
+      <div class="cap"><h3 id="networkTitle">网络工具</h3><button class="icon" data-dismiss aria-label="关闭"><i data-i="close"></i></button></div>
+      <div id="netTabs" class="netTriple">
+        <button data-net="actions">快捷操作</button><button data-net="scenes">网络场景</button><button data-net="dns">DNS 分析</button>
+      </div>
+      <div class="mixStack" id="actionPanel">
+        <div class="netInfo"><strong id="actionProfile"></strong><small id="actionState"></small></div>
+        <div class="netGrid">
+          <button id="actToggle"><i data-i="power"></i><span></span></button>
+          <button id="actHealth"><i data-i="activity"></i><span></span></button>
+          <button id="actNodes"><i data-i="branches"></i><span></span></button>
+          <button id="actFlows"><i data-i="layers"></i><span></span></button>
+          <button id="actFlush"><i data-i="refresh"></i><span></span></button>
+          <button id="actImport"><i data-i="scan"></i><span></span></button>
+        </div>
+        <small id="keyboardTip"></small>
+        <strong id="pinTitle"></strong><div id="pinList" class="mixStack"></div>
+      </div>
+      <div class="mixStack" hidden id="scenePanel">
+        <div class="netInfo"><strong id="netKind"></strong><small id="netReport"></small></div>
+        <div class="cap"><button id="newScene" class="secondary"></button><button id="pauseScene" class="link"></button></div>
+        <div class="mixStack mixBlock" id="sceneForm" hidden>
+          <label><span id="sName"></span><input id="sceneName" maxlength="32" autocomplete="off"></label>
+          <div class="mixFields">
+            <label><span id="sTrigger"></span><select id="sceneWhen"></select></label>
+            <label><span id="sMode"></span><select id="sceneMode"></select></label>
+          </div>
+          <label><span id="sGroup"></span><select id="sceneGroup"></select></label>
+          <label id="sceneNodeField"><span id="sNode"></span><select id="sceneNode"></select></label>
+          <small id="sceneHint"></small>
+          <label class="tick" id="approveLabel"><input type="checkbox" id="sceneApprove"><span id="approveText"></span></label>
+          <div class="actionPair"><button class="secondary" id="sceneCancel"></button><button class="primary" id="sceneSave"></button></div>
+        </div>
+        <div class="mixStack" id="sceneList"></div>
+        <small id="sceneNote"></small>
+      </div>
+      <div class="mixStack" hidden id="dnsPanel">
+        <div class="netInfo"><strong id="dnsSource"></strong><small id="dnsHint"></small></div>
+        <div id="dnsTools" class="mixStack">
+          <div id="dnsFields">
+            <input id="dnsDomain" type="url" placeholder="example.org" aria-label="DNS name" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="253">
+            <select id="dnsKind" aria-label="DNS type"><option>A</option><option>AAAA</option></select>
+            <button class="primary" id="dnsGo"></button>
+          </div>
+          <div class="netInfo" role="status" id="dnsResult" hidden></div>
+          <div class="cap"><strong id="dnsTitle"></strong><button id="dnsCapture" class="secondary"></button></div>
+          <small id="dnsNote"></small>
+          <div class="mixStack" id="dnsLive" hidden>
+            <div class="cap"><strong id="dnsStats"></strong><button id="dnsClear" class="link"></button></div>
+            <input type="search" id="dnsFilter" autocomplete="off" aria-label="Filter DNS">
+            <div id="dnsRows"></div>
+          </div>
+        </div>
+      </div>
+      <div class="sheetError" role="alert" id="netError" hidden></div>
+    </dialog>
+    <dialog class="sheet" id="healthDialog" aria-labelledby="healthTitle">
+      <div class="cap healthHeading">
+        <h3 id="healthTitle">网络诊断</h3>
+        <button class="icon" data-dismiss aria-label="关闭"><i data-i="close"></i></button>
+      </div>
+      <div id="healthScroll">
+        <div class="healthSummary">
+          <i data-i="activity"></i>
+          <div><strong id="summaryTitle"></strong><small id="summaryNote"></small></div>
+        </div>
+        <div id="quickCheck">
+          <button type="button" class="primary" id="runDiagnosis">一键诊断</button>
+          <small id="diagnosisNote"></small>
+          <div id="diagnosisResult" aria-live="polite" hidden></div>
+          <button type="button" class="secondary" id="diagnosisAction" hidden></button>
+        </div>
+        <div id="diagnosticRows"></div>
+        <div id="networkTools" hidden>
+          <small id="refreshNote"></small>
+          <div>
+            <button type="button" class="secondary" id="refreshNetwork"></button>
+            <span role="status" id="refreshResult"></span>
+          </div>
+        </div>
+        <section id="sessionSection" hidden>
+          <h3 id="sessionHeading"></h3>
+          <dl id="sessionStats"></dl>
+          <small id="sessionNote"></small>
+        </section>
+        <section id="failedUpdates" hidden>
+          <h3>更新失败的订阅</h3>
+          <div id="failedList"></div>
+        </section>
+        <section id="nodeCheck">
+          <h3>节点连通性</h3>
+          <small id="checkNote"></small>
+          <div id="testSelector">
+            <select id="checkNode" aria-label="选择测试节点"></select
+            ><button class="secondary" id="runCheck">测试</button>
+          </div>
+          <div id="probeResult" role="status" hidden></div>
+        </section>
+        <section id="reportSection">
+          <h3>诊断摘要</h3>
+          <small
+            >含版本、网络状态、保护开关、失败分类、运行时长和计数。不含配置名、地址、凭据或访问记录。</small
+          >
+          <textarea
+            id="safeReport"
+            hidden
+            readonly
+            aria-label="诊断摘要"
+            spellcheck="false"
+          ></textarea>
+          <button class="secondary" id="copyReport">复制诊断摘要</button>
+          <small id="copyResult" role="status"></small>
+        </section>
+      </div>
+    </dialog>
+    <dialog id="guide">
+      <div class="cap">
+        <h3>使用 Luma</h3>
+        <button class="icon" id="closeHelp" aria-label="关闭"><i data-i="close"></i></button>
+      </div>
+      <p id="guideImport">1. 点「导入配置」，粘贴订阅、节点或配置内容，也可选择二维码图片和文件。</p>
+      <p id="method"></p>
+      <p id="guideRoute">
+        3. 在策略组中选择出口节点。全局模式请检查 GLOBAL 当前所选节点。测速会通过所选节点访问
+        www.gstatic.com。
+      </p>
+      <p class="muted">Luma · 1.1.0-beta.27 (44) · GPLv3</p>
+      <div class="legalLinks" id="privacyLinks" hidden>
+        <button class="link" data-legal="privacy"></button
+        ><button class="link" data-legal="terms"></button
+        ><button class="link" id="withdraw"></button>
+      </div>
+      <div class="cap" id="languageControls">
+        <small id="languageNotice"></small><button class="secondary" id="changeLanguage"></button>
+      </div>
+      <small id="guideError" role="alert" hidden></small>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
+  </body>
+</html>

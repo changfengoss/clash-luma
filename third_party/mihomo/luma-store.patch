@@ -1,0 +1,32 @@
+--- a/config/config.go
++++ b/config/config.go
+@@ -652,18 +652,22 @@
+ // policies, without resolving geodata. Only counts leave this scope. A new
+ // full parse is mandatory before applying a profile.
+ func ValidateRawConfig(rawCfg *RawConfig) (map[string]int, error) {
+-	var parser configParser
+-	parser.Requirements = &RC.GeoRequirements{}
+-	cfg, err := parser.parseRawConfig(rawCfg)
++	b, err := InspectRawConfig(rawCfg)
+ 	if err != nil {
+ 		return nil, err
+ 	}
+-	defer cfg.Release()
+-	counts := make(map[string]int, len(cfg.RuleProviders))
+-	for name, provider := range cfg.RuleProviders {
++	defer b.Release()
++	return b.RuleCounts(), nil
++}
++
++// RuleCounts lets offline callers check inline rules and outbound choices
++// using the same provisional parse, without exposing provisional rules.
++func (b *Bootstrap) RuleCounts() map[string]int {
++	counts := make(map[string]int, len(b.config.RuleProviders))
++	for name, provider := range b.config.RuleProviders {
+ 		counts[name] = provider.Count()
+ 	}
+-	return counts, nil
++	return counts
+ }
+ 
+ // Release disposes of the resources owned by an inactive configuration.

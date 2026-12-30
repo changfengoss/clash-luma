@@ -1,0 +1,360 @@
+--- a/adapter/outboundgroup/fallback.go
++++ b/adapter/outboundgroup/fallback.go
+@@ -5,6 +5,8 @@
+ 	"encoding/json"
+ 	"errors"
+ 	"time"
++
++	"github.com/metacubex/mihomo/common/atomic"
+ 
+ 	"github.com/metacubex/mihomo/common/callback"
+ 	N "github.com/metacubex/mihomo/common/net"
+@@ -19,7 +21,7 @@
+ 	*GroupBase
+ 	disableUDP     bool
+ 	testUrl        string
+-	selected       string
++	selected       atomic.TypedValue[string]
+ 	expectedStatus string
+ }
+ 
+@@ -89,7 +91,7 @@
+ 		"all":            all,
+ 		"testUrl":        f.testUrl,
+ 		"expectedStatus": f.expectedStatus,
+-		"fixed":          f.selected,
++		"fixed":          f.selected.Load(),
+ 		"hidden":         f.Hidden(),
+ 		"icon":           f.Icon(),
+ 		"emptyFallback":  f.EmptyFallback().Name(),
+@@ -104,17 +106,19 @@
+ 
+ func (f *Fallback) findAliveProxy(touch bool) C.Proxy {
+ 	proxies := f.GetProxies(touch)
++	selected := f.selected.Load()
+ 	for _, proxy := range proxies {
+-		if len(f.selected) == 0 {
++		if len(selected) == 0 {
+ 			if proxy.AliveForTestUrl(f.testUrl) {
+ 				return proxy
+ 			}
+ 		} else {
+-			if proxy.Name() == f.selected {
++			if proxy.Name() == selected {
+ 				if proxy.AliveForTestUrl(f.testUrl) {
+ 					return proxy
+ 				} else {
+-					f.selected = ""
++					f.selected.CompareAndSwap(selected, "")
++					selected = ""
+ 				}
+ 			}
+ 		}
+@@ -136,7 +140,7 @@
+ 		return errors.New("proxy not exist")
+ 	}
+ 
+-	f.selected = name
++	f.selected.Store(name)
+ 	if !p.AliveForTestUrl(f.testUrl) {
+ 		ctx, cancel := context.WithTimeout(context.Background(), time.Millisecond*time.Duration(5000))
+ 		defer cancel()
+@@ -148,7 +152,7 @@
+ }
+ 
+ func (f *Fallback) ForceSet(name string) {
+-	f.selected = name
++	f.selected.Store(name)
+ }
+ 
+ func (f *Fallback) Providers() []P.ProxyProvider {
+--- a/adapter/outboundgroup/selector.go
++++ b/adapter/outboundgroup/selector.go
+@@ -4,6 +4,8 @@
+ 	"context"
+ 	"encoding/json"
+ 	"errors"
++
++	"github.com/metacubex/mihomo/common/atomic"
+ 
+ 	C "github.com/metacubex/mihomo/constant"
+ 	P "github.com/metacubex/mihomo/constant/provider"
+@@ -16,7 +18,7 @@
+ type Selector struct {
+ 	*GroupBase
+ 	disableUDP bool
+-	selected   string
++	selected   atomic.TypedValue[string]
+ 	testUrl    string
+ }
+ 
+@@ -83,7 +85,7 @@
+ func (s *Selector) Set(name string) error {
+ 	for _, proxy := range s.GetProxies(false) {
+ 		if proxy.Name() == name {
+-			s.selected = name
++			s.selected.Store(name)
+ 			return nil
+ 		}
+ 	}
+@@ -92,7 +94,7 @@
+ }
+ 
+ func (s *Selector) ForceSet(name string) {
+-	s.selected = name
++	s.selected.Store(name)
+ }
+ 
+ // Unwrap implements C.ProxyAdapter
+@@ -102,8 +104,9 @@
+ 
+ func (s *Selector) selectedProxy(touch bool) C.Proxy {
+ 	proxies := s.GetProxies(touch)
++	selected := s.selected.Load()
+ 	for _, proxy := range proxies {
+-		if proxy.Name() == s.selected {
++		if proxy.Name() == selected {
+ 			return proxy
+ 		}
+ 	}
+@@ -134,7 +137,7 @@
+ 			EmptyFallback:  emptyFallback,
+ 			Providers:      providers,
+ 		}),
+-		selected:   selectorOption.DefaultSelected,
++		selected:   atomic.NewTypedValue(selectorOption.DefaultSelected),
+ 		disableUDP: option.DisableUDP,
+ 		testUrl:    option.URL,
+ 	}, nil
+--- a/adapter/outboundgroup/urltest.go
++++ b/adapter/outboundgroup/urltest.go
+@@ -4,7 +4,10 @@
+ 	"context"
+ 	"encoding/json"
+ 	"errors"
++	"sync"
+ 	"time"
++
++	"github.com/metacubex/mihomo/common/atomic"
+ 
+ 	"github.com/metacubex/mihomo/common/callback"
+ 	N "github.com/metacubex/mihomo/common/net"
+@@ -20,11 +23,12 @@
+ 
+ type URLTest struct {
+ 	*GroupBase
+-	selected       string
++	selected       atomic.TypedValue[string]
+ 	testUrl        string
+ 	expectedStatus string
+ 	tolerance      uint16
+ 	disableUDP     bool
++	fastMu         sync.Mutex
+ 	fastNode       C.Proxy
+ 	fastSingle     *singledo.Single[C.Proxy]
+ }
+@@ -49,7 +53,7 @@
+ }
+ 
+ func (u *URLTest) ForceSet(name string) {
+-	u.selected = name
++	u.selected.Store(name)
+ 	u.fastSingle.Reset()
+ }
+ 
+@@ -102,13 +106,16 @@
+ 
+ func (u *URLTest) fast(touch bool) C.Proxy {
+ 	elm, _, shared := u.fastSingle.Do(func() (C.Proxy, error) {
++		u.fastMu.Lock()
++		defer u.fastMu.Unlock()
++		selected := u.selected.Load()
+ 		proxies := u.GetProxies(touch)
+-		if u.selected != "" {
++		if selected != "" {
+ 			for _, proxy := range proxies {
+ 				if !proxy.AliveForTestUrl(u.testUrl) {
+ 					continue
+ 				}
+-				if proxy.Name() == u.selected {
++				if proxy.Name() == selected {
+ 					u.fastNode = proxy
+ 					return proxy, nil
+ 				}
+@@ -173,7 +180,7 @@
+ 		"all":            all,
+ 		"testUrl":        u.testUrl,
+ 		"expectedStatus": u.expectedStatus,
+-		"fixed":          u.selected,
++		"fixed":          u.selected.Load(),
+ 		"hidden":         u.Hidden(),
+ 		"icon":           u.Icon(),
+ 		"emptyFallback":  u.EmptyFallback().Name(),
+--- a/log/log.go
++++ b/log/log.go
+@@ -4,6 +4,7 @@
+ 	"fmt"
+ 	"os"
+ 
++	"github.com/metacubex/mihomo/common/atomic"
+ 	"github.com/metacubex/mihomo/common/observable"
+ 
+ 	log "github.com/sirupsen/logrus"
+@@ -12,7 +13,7 @@
+ var (
+ 	logCh  = make(chan Event)
+ 	source = observable.NewObservable[Event](logCh)
+-	level  = INFO
++	level  = atomic.NewTypedValue(INFO)
+ )
+ 
+ func init() {
+@@ -72,15 +73,15 @@
+ }
+ 
+ func Level() LogLevel {
+-	return level
++	return level.Load()
+ }
+ 
+ func SetLevel(newLevel LogLevel) {
+-	level = newLevel
++	level.Store(newLevel)
+ }
+ 
+ func print(data Event) {
+-	if data.LogLevel < level {
++	if data.LogLevel < level.Load() {
+ 		return
+ 	}
+ 
+--- a/tunnel/tunnel.go
++++ b/tunnel/tunnel.go
+@@ -57,7 +57,7 @@
+ 	udpInOnce sync.Once
+ 
+ 	// Outbound Rule
+-	mode = Rule
++	mode = atomic.NewInt32Enum(Rule)
+ 
+ 	// default timeout for UDP session
+ 	udpTimeout = 60 * time.Second
+@@ -256,12 +256,12 @@
+ 
+ // Mode return current mode
+ func Mode() TunnelMode {
+-	return mode
++	return mode.Load()
+ }
+ 
+ // SetMode change the mode of tunnel
+ func SetMode(m TunnelMode) {
+-	mode = m
++	mode.Store(m)
+ }
+ 
+ func FindProcessMode() process.FindProcessMode {
+@@ -405,7 +405,7 @@
+ 		helper.FindProcess = nil
+ 	}
+ 
+-	switch mode {
++	switch mode.Load() {
+ 	case Direct:
+ 		proxy = proxies["DIRECT"]
+ 	case Global:
+@@ -649,9 +649,9 @@
+ 		} else {
+ 			log.Infoln("[%s] %s --> %s match %s using %s", strings.ToUpper(metadata.NetWork.String()), metadata.SourceDetail(), metadata.RemoteAddress(), rule.RuleType().String(), remoteConn.Chains().String())
+ 		}
+-	case mode == Global:
++	case mode.Load() == Global:
+ 		log.Infoln("[%s] %s --> %s using GLOBAL", strings.ToUpper(metadata.NetWork.String()), metadata.SourceDetail(), metadata.RemoteAddress())
+-	case mode == Direct:
++	case mode.Load() == Direct:
+ 		log.Infoln("[%s] %s --> %s using DIRECT", strings.ToUpper(metadata.NetWork.String()), metadata.SourceDetail(), metadata.RemoteAddress())
+ 	default:
+ 		log.Infoln("[%s] %s --> %s doesn't match any rule using %s", strings.ToUpper(metadata.NetWork.String()), metadata.SourceDetail(), metadata.RemoteAddress(), remoteConn.Chains().String())
+--- a/adapter/inbound/auth.go
++++ b/adapter/inbound/auth.go
+@@ -3,18 +3,20 @@
+ import (
+ 	"net"
+ 	"net/netip"
++	"slices"
+ 
++	"github.com/metacubex/mihomo/common/atomic"
+ 	C "github.com/metacubex/mihomo/constant"
+ )
+ 
+-var skipAuthPrefixes []netip.Prefix
++var skipAuthPrefixes atomic.TypedValue[[]netip.Prefix]
+ 
+ func SetSkipAuthPrefixes(prefixes []netip.Prefix) {
+-	skipAuthPrefixes = prefixes
++	skipAuthPrefixes.Store(slices.Clone(prefixes))
+ }
+ 
+ func SkipAuthPrefixes() []netip.Prefix {
+-	return skipAuthPrefixes
++	return slices.Clone(skipAuthPrefixes.Load())
+ }
+ 
+ func SkipAuthRemoteAddr(addr net.Addr) bool {
+@@ -34,5 +36,5 @@
+ }
+ 
+ func skipAuth(addr netip.Addr) bool {
+-	return prefixesContains(skipAuthPrefixes, addr)
++	return prefixesContains(skipAuthPrefixes.Load(), addr)
+ }
+--- a/adapter/inbound/ipfilter.go
++++ b/adapter/inbound/ipfilter.go
+@@ -3,27 +3,29 @@
+ import (
+ 	"net"
+ 	"net/netip"
++	"slices"
+ 
++	"github.com/metacubex/mihomo/common/atomic"
+ 	C "github.com/metacubex/mihomo/constant"
+ )
+ 
+-var lanAllowedIPs []netip.Prefix
+-var lanDisAllowedIPs []netip.Prefix
++var lanAllowedIPs atomic.TypedValue[[]netip.Prefix]
++var lanDisAllowedIPs atomic.TypedValue[[]netip.Prefix]
+ 
+ func SetAllowedIPs(prefixes []netip.Prefix) {
+-	lanAllowedIPs = prefixes
++	lanAllowedIPs.Store(slices.Clone(prefixes))
+ }
+ 
+ func SetDisAllowedIPs(prefixes []netip.Prefix) {
+-	lanDisAllowedIPs = prefixes
++	lanDisAllowedIPs.Store(slices.Clone(prefixes))
+ }
+ 
+ func AllowedIPs() []netip.Prefix {
+-	return lanAllowedIPs
++	return slices.Clone(lanAllowedIPs.Load())
+ }
+ 
+ func DisAllowedIPs() []netip.Prefix {
+-	return lanDisAllowedIPs
++	return slices.Clone(lanDisAllowedIPs.Load())
+ }
+ 
+ func IsRemoteAddrDisAllowed(addr net.Addr) bool {
+@@ -39,9 +41,9 @@
+ }
+ 
+ func isAllowed(addr netip.Addr) bool {
+-	return prefixesContains(lanAllowedIPs, addr)
++	return prefixesContains(lanAllowedIPs.Load(), addr)
+ }
+ 
+ func isDisAllowed(addr netip.Addr) bool {
+-	return prefixesContains(lanDisAllowedIPs, addr)
++	return prefixesContains(lanDisAllowedIPs.Load(), addr)
+ }

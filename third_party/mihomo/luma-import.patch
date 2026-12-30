@@ -1,0 +1,59 @@
+--- a/common/convert/converter.go
++++ b/common/convert/converter.go
+@@ -8,8 +8,6 @@
+ 	"net/url"
+ 	"strconv"
+ 	"strings"
+-
+-	"github.com/metacubex/mihomo/log"
+ )
+ 
+ // ConvertsV2Ray convert V2Ray subscribe proxies data to mihomo proxies config
+@@ -200,6 +198,9 @@
+ 				wsOpts := make(map[string]any)
+ 
+ 				headers["User-Agent"] = RandUserAgent()
++				if host := query.Get("host"); host != "" && !strings.ContainsAny(host, "\r\n") {
++					headers["Host"] = host
++				}
+ 
+ 				wsOpts["path"] = query.Get("path")
+ 				wsOpts["headers"] = headers
+@@ -240,7 +241,7 @@
+ 			vless := make(map[string]any, 20)
+ 			err = handleVShareLink(names, urlVLess, scheme, vless)
+ 			if err != nil {
+-				log.Warnln("error:%s line:%s", err.Error(), line)
++				// Share URIs and parser messages may contain credentials.
+ 				continue
+ 			}
+ 			if flow := query.Get("flow"); flow != "" {
+@@ -265,7 +266,7 @@
+ 				vmess := make(map[string]any, 20)
+ 				err = handleVShareLink(names, urlVMess, scheme, vmess)
+ 				if err != nil {
+-					log.Warnln("error:%s line:%s", err.Error(), line)
++					// Share URIs and parser messages may contain credentials.
+ 					continue
+ 				}
+ 				vmess["alterId"] = 0
+--- a/common/convert/util.go
++++ b/common/convert/util.go
+@@ -2,6 +2,7 @@
+ 
+ import (
+ 	"encoding/base64"
++	"slices"
+ 	"strings"
+ 	"time"
+ 
+@@ -305,6 +306,9 @@
+ 	return prefix + hostsSuffix[randv2.IntN(hostsLen)]
+ }
+ 
++// IsGeneratedUserAgent identifies the converter's randomized WebSocket defaults.
++func IsGeneratedUserAgent(s string) bool { return slices.Contains(userAgents, s) }
++
+ func RandUserAgent() string {
+ 	return userAgents[randv2.IntN(uaLen)]
+ }

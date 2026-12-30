@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=Luma
+Comment=Manage local proxies and subscriptions
+Comment[zh_CN]=管理本地代理与订阅
+Type=Application
+TryExec=luma
+Exec=luma
+Icon=app.luma.client
+Terminal=false
+StartupWMClass=app.luma.client
+Categories=Network;

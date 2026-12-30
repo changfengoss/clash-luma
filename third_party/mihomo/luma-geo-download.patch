@@ -1,0 +1,121 @@
+--- a/component/geodata/init.go
++++ b/component/geodata/init.go
+@@ -73,7 +73,16 @@
+ // ErrDownload is safe for a caller to classify without inspecting URLs.
+ var ErrDownload = errors.New("geodata download failed")
+ 
++// ExternalDownloads lets an embedding app require an explicit transport.
++// Enabled once by Android before loading any configuration, including tiles.
++var externalDownloads atomic.Bool
++
++func SetExternalDownloads(enabled bool) { externalDownloads.Store(enabled) }
++
+ func downloadToPath(url string, path string) (err error) {
++	if externalDownloads.Load() {
++		return ErrDownload
++	}
+ 	defer func() {
+ 		if err != nil {
+ 			err = fmt.Errorf("%w: %w", ErrDownload, err)
+--- a/config/config.go
++++ b/config/config.go
+@@ -625,12 +625,35 @@
+ 	return rawCfg, nil
+ }
+ 
++// Bootstrap exposes only locally constructed outbound adapters, never
++// provisional rules. Call Release after the last adapter has finished dialing.
++type Bootstrap struct {
++	Requirements RC.GeoRequirements
++	Proxies      map[string]C.Proxy
++	Providers    map[string]P.ProxyProvider
++	config       *Config
++}
++
++func (b *Bootstrap) Release() { b.config.Release() }
++
++func InspectRawConfig(raw *RawConfig) (*Bootstrap, error) {
++	var parser configParser
++	b := &Bootstrap{}
++	parser.Requirements = &b.Requirements
++	cfg, err := parser.parseRawConfig(raw)
++	if err != nil {
++		return nil, err
++	}
++	b.config, b.Proxies, b.Providers = cfg, cfg.Proxies, cfg.Providers
++	return b, nil
++}
++
+ // ValidateRawConfig parses the same proxies, rules, references and DNS
+ // policies, without resolving geodata. Only counts leave this scope. A new
+ // full parse is mandatory before applying a profile.
+ func ValidateRawConfig(rawCfg *RawConfig) (map[string]int, error) {
+ 	var parser configParser
+-	parser.SyntaxOnly = true
++	parser.Requirements = &RC.GeoRequirements{}
+ 	cfg, err := parser.parseRawConfig(rawCfg)
+ 	if err != nil {
+ 		return nil, err
+@@ -688,7 +711,7 @@
+ 	// We need to temporarily apply some configuration in general and roll back after parsing the complete configuration.
+ 	// The loading and downloading of geodata in the parseRules and parseRuleProviders rely on these.
+ 	// This implementation is very disgusting, but there is currently no better solution
+-	if !parser.SyntaxOnly {
++	if parser.Requirements == nil {
+ 		rollback := temporaryUpdateGeneral(config.General)
+ 		defer rollback()
+ 	}
+--- a/rules/common/geoip.go
++++ b/rules/common/geoip.go
+@@ -199,9 +199,12 @@
+ 	return 0
+ }
+ 
++// GeoRequirements records only resources referenced by the parsed rules.
++type GeoRequirements struct{ GeoIP, GeoSite, ASN bool }
++
+ // GeoParser is scoped to one parse, including nested rules. Syntax-only
+ // matchers are never installed in a running tunnel.
+-type GeoParser struct{ SyntaxOnly bool }
++type GeoParser struct{ Requirements *GeoRequirements }
+ 
+ func NewGEOIP(country string, adapter string, isSrc, noResolveIP bool) (*GEOIP, error) {
+ 	return GeoParser{}.NewGEOIP(country, adapter, isSrc, noResolveIP)
+@@ -218,7 +221,11 @@
+ 		isSourceIP:  isSrc,
+ 	}
+ 
+-	if parser.SyntaxOnly || country == "lan" {
++	if country == "lan" {
++		return geoip, nil
++	}
++	if parser.Requirements != nil {
++		parser.Requirements.GeoIP = true
+ 		return geoip, nil
+ 	}
+ 
+--- a/rules/common/geosite.go
++++ b/rules/common/geosite.go
+@@ -74,7 +74,8 @@
+ 		adapter: adapter,
+ 	}
+ 
+-	if parser.SyntaxOnly {
++	if parser.Requirements != nil {
++		parser.Requirements.GeoSite = true
+ 		return geoSite, nil
+ 	}
+ 	if err := geodata.InitGeoSite(); err != nil {
+--- a/rules/common/ipasn.go
++++ b/rules/common/ipasn.go
+@@ -62,7 +62,9 @@
+ }
+ 
+ func (parser GeoParser) NewIPASN(asn string, adapter string, isSrc, noResolveIP bool) (*ASN, error) {
+-	if !parser.SyntaxOnly {
++	if parser.Requirements != nil {
++		parser.Requirements.ASN = true
++	} else {
+ 		if err := geodata.InitASN(); err != nil {
+ 			log.Errorln("can't initial ASN: %s", err)
+ 			return nil, err
