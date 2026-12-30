@@ -36,7 +36,7 @@ func TestServiceConfirmation(t *testing.T) {
 	if _, err := e.do(Request{Action: "installService"}); err == nil || s.status.Installed {
 		t.Fatal("missing confirmation")
 	}
-	if _, err := e.do(install); err != nil || !s.status.Running || e.Switches().Running {
+	if _, err := e.do(install); err != nil || !s.status.Installed || !s.status.Running || run(Request{Action: "state"}).Running {
 		t.Fatal("unexpected activation", err)
 	}
 	run(Request{Action: "tun", Enabled: true})
@@ -45,7 +45,13 @@ func TestServiceConfirmation(t *testing.T) {
 	}
 	run(Request{Action: "tun"})
 	close(m.device.done)
-	if _, err := e.do(remove); err != nil || s.status.Running || !e.Switches().Running {
-		t.Fatal("unexpected state after removal", err)
+	if _, err := e.do(remove); err != nil || s.status.Installed || s.status.Running {
+		t.Fatal("service was not removed", err, s.status)
+	}
+	// The device exit watcher can briefly hold e.mu here. Switches is a
+	// nonblocking tray snapshot and returns Busy while that lock is held.
+	state := run(Request{Action: "state"})
+	if !state.Running || state.Tun {
+		t.Fatalf("after service removal: running=%v tun=%v", state.Running, state.Tun)
 	}
 }
