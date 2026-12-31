@@ -1,6 +1,13 @@
-# Luma 1.1.0-beta.28 测试指南
+# Luma 1.1.0-beta.29 测试指南
 
-本轮构建号为 45，重点检查自动构建和发布保护。桌面预览程序未经发布者签名，不提供公共更新清单。请备份并验证配置，退出托盘后手动安装。请在有其他联网方式的测试设备上验收，网络切换或 TUN 中断期间可能直连。正式版若沿用相同版本号，桌面测试用户需手动覆盖安装。
+本轮构建号为 46，重点检查四平台发行、更新校验和隐私保护。桌面预览程序未经发布者签名，不提供公共更新清单。请备份并验证配置，退出托盘后手动安装。请在有其他联网方式的测试设备上验收，网络切换或 TUN 中断期间可能直连。正式版若沿用相同版本号，桌面测试用户需手动覆盖安装。
+
+## Beta 29 验收
+
+- 依据[发行指南](../RELEASE.md)用隔离密钥演练。核对七个分发包、源码、校验文件和签名清单。模拟丢包、替换文件、错误证书和错误标签，任何一项都应阻止发布。普通推送不创建 Release 或保留可下载包。
+- 首次启动、未同意隐私说明、关闭自动检查时，确认不会自动访问更新源。用测试源验证自动检查频率、手动下载、篡改拒绝和用户确认安装。Android 验证独立包名、证书不符、旧构建、保存取消和覆盖安装。Play 与 iOS 隐藏社区更新入口。
+- 全平台检查中英文、窄屏和深色模式。打开「支持 Luma」不直接联网，手动打开时仅显示仓库说明页。扫描源码和二进制中的凭据、用户路径，核对无实收入口。
+- 按[iOS 自签教程](../IOS.md)检查主应用、隧道、小组件和真机 VPN 授权。未签名构建通过只表示编译和资源检查成功。
 
 ## Beta 28 验收
 
@@ -220,8 +227,8 @@
 在源码目录中使用 Python 3.11 或更新版本运行只读检查。先将同版本同签名的可信 ZIP 放到当前目录。Windows 请用 python 或 py -3 替代 python3。使用自定义安装目录时两次都提供 `--target`，Windows 指向安装目录，macOS 指向 Luma.app。先退出客户端，安装和卸载分别由测试人员在系统中完成。
 
 ```sh
-python3 scripts/desktop-check.py --installed Luma-1.1.0-beta.28-Windows-x64.zip
-python3 scripts/desktop-check.py --installed Luma-1.1.0-beta.28-macOS-universal.zip
+python3 scripts/desktop-check.py --installed Luma-1.1.0-beta.29-Windows-x64.zip
+python3 scripts/desktop-check.py --installed Luma-1.1.0-beta.29-macOS-universal.zip
 python3 scripts/desktop-check.py --removed
 ```
 

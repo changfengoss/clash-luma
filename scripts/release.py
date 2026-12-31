@@ -15,7 +15,7 @@ from zipfile import BadZipFile, ZipFile
 
 import version
 from acceptance import assemble_desktop, record_signing, status, write_json
-from artifacts import BUNDLE, DESKTOP, LINUX, OUTPUTS, check, digest, filenames, verify_stage, verify_sums
+from artifacts import COMMUNITY_APK, BUNDLE, DESKTOP, LINUX, OUTPUTS, check, digest, filenames, verify_stage, verify_sums
 
 ROOT = version.ROOT
 PY = sys.executable
@@ -41,6 +41,7 @@ def validate():
     for name in ("distribution", "release", "public", "github"):
         run(PY, f"scripts/test-{name}.py", "-v")
     run("node", "scripts/regions-test.cjs")
+    run("node", "scripts/mobile-ui-test.cjs", extra={"LUMA_COMMUNITY_TEST":"1", "STORE_SHOTS":""})
     run("node", "scripts/mobile-ui-test.cjs", extra={"LUMA_IMPORT_TEST":"1","STORE_SHOTS":"","LUMA_POLL_TEST":""})
     run("node", "scripts/mobile-ui-test.cjs", extra={"LUMA_PLATFORM_TEST":"1", "STORE_SHOTS":"", "LUMA_POLL_TEST":""})
     run("go", "build", "-race", "-o", "build/luma-race", "./cmd/luma")
@@ -174,6 +175,10 @@ def verify_feed(directory, meta):
     linux = filenames(meta, LINUX)
     if any((directory / name).exists() for name in linux):
         expected.extend(linux)
+    apk = filenames(meta, [COMMUNITY_APK])[0]
+    if (directory / apk).exists():
+        check(all(n in expected for n in linux), "Community releases require both Linux packages")
+        expected.append(apk)
     sums = verify_sums(directory, expected + [source, "latest.json"])
     check({path.name for path in directory.iterdir()} == set(sums) | {"SHA256SUMS.txt"},
           "Only the verified desktop release files belong in the public directory")
@@ -192,6 +197,10 @@ def verify_feed(directory, meta):
             "-in", body, "-sigfile", sig)
     check(json.loads(payload) == {"version": meta["version"], "files": {k: sums[k] for k in expected}},
           "Signed payload does not match desktop release")
+    if apk in sums:
+        from community import validate_apk, audit_packages
+        validate_apk(directory / apk, meta)
+        audit_packages(directory)
     if linux[0] in sums:
         check_linux_pair(directory, meta, directory / source)
 

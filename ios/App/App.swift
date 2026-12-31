@@ -302,6 +302,11 @@ final class PanelController: UIViewController, WKScriptMessageHandler, WKNavigat
             return try LocalAccess.status()
         }
         guard LocalAccess.accepted() else { throw LumaError.configuration }
+        if action == "openSupport" {
+            guard let url = URL(string: "https://github.com/changfengoss/clash-luma/blob/main/SPONSORS.md"),
+                  await UIApplication.shared.open(url) else { return #"{"error":"无法打开浏览器，请复制链接"}"# }
+            return "{}"
+        }
         if action == "refreshPolicy" {
             let url = try LocalAccess.directory().appendingPathComponent("ui-refresh")
             if let value = object["value"] {

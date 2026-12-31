@@ -8,6 +8,7 @@ import unittest
 from unittest.mock import patch
 from zipfile import ZipFile
 
+import community
 import github_release as gh
 import installers
 import version
@@ -82,6 +83,58 @@ class GitHubTests(unittest.TestCase):
             gh.asset_policy(stable, members + filenames(stable, LINUX[:1]))
         with self.assertRaises(ValueError):
             gh.asset_policy(dict(stable, version="2.0.0-rc.1"), members)
+
+    def test_exact_community_set_stable_and_preview(self):
+        for version_name in ("2.0.0", "2.0.0-beta.5", "2.0.0-rc.2"):
+            meta = dict(self.meta, version=version_name)
+            apk = filenames(meta, [gh.COMMUNITY_APK])[0]
+            names = ["latest.json", gh.SUMS, apk] + filenames(meta, ["source.zip", *LINUX] +
+                        [n for pair in DESKTOP.values() for n in pair])
+            self.assertEqual(gh.asset_policy(meta, names), "community")
+            for item in names:
+                if item != apk or "-" in version_name:
+                    with self.subTest(missing=item), self.assertRaises(ValueError):
+                        gh.asset_policy(meta, [n for n in names if n != item])
+            for item in ("android-debug.apk", "android-beta.apk", "test.ipa", "test.aab", "private.jks", apk):
+                with self.assertRaises(ValueError):
+                    gh.asset_policy(meta, names + [item])
+
+    def test_private_build_metadata_never_echoed(self):
+        for private in (b"/Users" + b"/private-machine/Desktop", b"/home" + b"/runner/work",
+                        b"-----BEGIN " + b"PRIVATE KEY-----", b"git" + b"hub_pat_" + b"X" * 55):
+            with self.assertRaisesRegex(ValueError, "private build path") as failure:
+                community.audit_blob(b"binary" + bytes(3) + private)
+            self.assertNotIn(private.decode(), str(failure.exception))
+        with ZipFile(self.folder / "package.apk", "w") as z:
+            z.writestr("assets/signing.jks", b"test")
+        with self.assertRaisesRegex(ValueError, "Unsafe"):
+            community.audit_packages(self.folder)
+
+    def test_apk_rejects_debug_or_unpinned_identity(self):
+        apk = self.folder / "signed.apk"
+        with ZipFile(apk, "w") as z:
+            for arch in community.ABIS:
+                z.writestr("lib/" + arch + "/libgojni.so", (version.ROOT / "internal/release/verify.pub").read_bytes())
+            z.writestr("classes.dex", b"dex")
+            for path in (version.ROOT / "cmd/luma/ui").iterdir():
+                if path.is_file():
+                    z.write(path, "assets/" + path.name)
+            z.write(version.ROOT / "LICENSE", "assets/GPL-3.0.txt")
+            z.write(version.ROOT / "desktop/THIRD_PARTY_NOTICES.txt", "assets/THIRD_PARTY_NOTICES.txt")
+        info = ("package: name='" + community.APP + "' versionCode='46' versionName='2.0.0' " +
+                "minSdkVersion:'26' targetSdkVersion:'36'")
+        cert = "Signer #1 certificate SHA-256 digest: " + "a"*64
+        meta = dict(version="2.0.0", build=46, androidCertificateSHA256="a"*64)
+        with patch.object(community, "sdk", side_effect=lambda name:name), patch.object(community, "check_native"), \
+             patch.object(community.subprocess, "run"), patch.object(community.subprocess, "check_output") as call:
+            call.side_effect = [info, cert]
+            community.validate_apk(apk, meta)
+            for hdr, signer, pin in [(info, cert, ""), (info, cert, "b"*64),
+                    (info, cert + "\nSigner #1 certificate DN: CN=Android Debug", "a"*64),
+                    (info.replace("community","beta"), cert, "a"*64), (info + " application-debuggable", cert, "a"*64)]:
+                call.side_effect = [hdr, signer]
+                with self.assertRaises(ValueError):
+                    community.validate_apk(apk, dict(meta, androidCertificateSHA256=pin))
 
     def test_cannot_replace_or_republish(self):
         with patch.object(gh, "find_release", return_value=self.row), patch.object(gh.subprocess, "run") as run:

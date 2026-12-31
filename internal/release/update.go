@@ -27,7 +27,7 @@ import (
 	"time"
 )
 
-const Version = "1.1.0-beta.28"
+const Version = "1.1.0-beta.29"
 const sizeLimit = 256 << 20
 
 //go:embed verify.pub
@@ -47,6 +47,8 @@ type manifest struct {
 	Files   map[string]string `json:"files"`
 }
 type result struct {
+	Verified  bool   `json:"verified,omitempty"`
+	Digest    string `json:"digest,omitempty"`
 	Auto      bool   `json:"auto,omitempty"`
 	Checked   bool   `json:"checked,omitempty"`
 	Installer bool   `json:"installer,omitempty"`
@@ -170,13 +172,31 @@ func (s *service) run(action, source, wanted string) (any, error) {
 	}
 	switch action {
 	case "updateInfo":
-		return result{URL: string(saved), Version: Version, Auto: auto}, nil
-	case "autoDisable":
+		channel := string(saved)
+		if channel == "" {
+			channel = GitHub
+		}
+		return result{URL: channel, Version: Version, Auto: auto, Verified: len(saved) > 0}, nil
+	case "autoDisable", "resetUpdateURL":
 		if err := os.Remove(policy); err != nil && !os.IsNotExist(err) {
 			return nil, errors.New("无法关闭自动检查")
 		}
+		if action == "resetUpdateURL" {
+			s.staged = nil
+			if err := os.Remove(config); err != nil && !os.IsNotExist(err) {
+				return nil, errors.New("无法保存更新源")
+			}
+			return result{URL: GitHub}, nil
+		}
 		return result{}, nil
 	case "autoEnable":
+		// The built-in repository is fixed even before its first signed release.
+		if source == GitHub && string(saved) != source {
+			if err := os.WriteFile(config, []byte(source), 0600); err != nil {
+				return nil, errors.New("无法保存更新源")
+			}
+			saved = []byte(source)
+		}
 		if len(saved) == 0 || string(saved) != source {
 			return nil, errors.New("请先手动检查并验证此更新源")
 		}
@@ -220,9 +240,19 @@ func (s *service) run(action, source, wanted string) (any, error) {
 	default:
 		return nil, invalid
 	}
+	if s.platform == "android" && source != GitHub {
+		return nil, invalidURL
+	}
 	u, err := url.Parse(source)
 	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || u.Fragment != "" || len(source) > 4096 {
 		return nil, invalidURL
+	}
+	var selected string
+	if source == GitHub {
+		u, selected, err = s.githubFeed()
+		if err != nil {
+			return nil, err
+		}
 	}
 	var buf strings.Builder
 	if err = s.fetch(u, &buf, 32768); err != nil {
@@ -244,7 +274,7 @@ func (s *service) run(action, source, wanted string) (any, error) {
 		return nil, invalid
 	}
 	var m manifest
-	if json.Unmarshal(body, &m) != nil {
+	if json.Unmarshal(body, &m) != nil || selected != "" && m.Version != selected {
 		return nil, invalid
 	}
 	next, err := version(m.Version)
@@ -253,9 +283,12 @@ func (s *service) run(action, source, wanted string) (any, error) {
 	}
 	current, _ := version(Version)
 	answer := result{Version: m.Version, Available: current.offers(next), Auto: auto && source == string(saved)}
-	target := map[string]string{"windows": "Windows-x64", "darwin": "macOS-universal", "linux": "Linux-x64"}[s.platform]
+	target := map[string]string{"windows": "Windows-x64", "darwin": "macOS-universal", "linux": "Linux-x64", "android": "Android-universal"}[s.platform]
 	name := "Luma-" + m.Version + "-" + target + ".zip"
 	installer := map[string]string{"windows": "Windows-x64-Setup.exe", "darwin": "macOS-universal.dmg", "linux": "Linux-x64.deb"}[s.platform]
+	if s.platform == "android" {
+		name = "Luma-" + m.Version + "-Android-universal.apk"
+	}
 	if s.platform == "linux" {
 		name = "Luma-" + m.Version + "-Linux-x64.tar.gz"
 	}
@@ -265,7 +298,7 @@ func (s *service) run(action, source, wanted string) (any, error) {
 		answer.Installer = true
 	}
 	digest, problem := hex.DecodeString(m.Files[name])
-	if target != "" && (problem != nil || len(digest) != sha256.Size) {
+	if target == "" || (problem != nil || len(digest) != sha256.Size) {
 		return nil, invalid
 	}
 	if action == "checkUpdate" {
@@ -309,6 +342,7 @@ func (s *service) run(action, source, wanted string) (any, error) {
 	if hex.EncodeToString(h.Sum(nil)) != m.Files[name] {
 		return nil, errors.New("安装包校验失败，已丢弃下载文件")
 	}
+	answer.Digest = m.Files[name]
 	answer.Path = filepath.Join(dir, name)
 	if err = os.Rename(f.Name(), answer.Path); err != nil {
 		return nil, errors.New("无法保存已验证的安装包")

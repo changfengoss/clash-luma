@@ -17,7 +17,7 @@ async function check(browser, platform, width, height, shots = '') {
   const errors = []
   page.on('pageerror', (err) => errors.push(err.message))
   await page.addInitScript(
-    ({ platform, image, shots }) => {
+    ({ platform, image, shots, community }) => {
       const android = platform === 'android'
       const p = {
         name: shots === 'en' ? 'Personal' : '个人订阅',
@@ -74,6 +74,10 @@ async function check(browser, platform, width, height, shots = '') {
         level: 'info',
       }))
       const responses = {
+        updateInfo: { url: 'https://api.github.com/repos/changfengoss/clash-luma/releases', auto: false },
+        checkUpdate: { available: true, version: '9.9.9' },
+        downloadUpdate: { verified: true }, saveUpdate: { saved: true },
+        autoEnable: { auto: true }, autoDisable: { auto: false }, openSupport: {},
         state,
         edit: p,
         scopeInfo: { mode: 'allow', count: 3 },
@@ -459,13 +463,13 @@ async function check(browser, platform, width, height, shots = '') {
           window.lumaReply(id, JSON.stringify(responses[action] || { error: 'Unexpected call' })),
         )
       }
-      if (android) window.LumaNative = { request }
+      if (android) window.LumaNative = { request, communityBuild: () => community }
       else
         window.webkit = {
           messageHandlers: { luma: { postMessage: ({ id, data }) => request(id, data) } },
         }
     },
-    { platform, image: require('./qr-fixture.cjs'), shots },
+    { platform, image: require('./qr-fixture.cjs'), shots, community: !!process.env.LUMA_COMMUNITY_TEST },
   )
   // Only the explicit local fixtures below may load, including on WebKit.
   await page.route('**/*', route => route.abort())
@@ -578,6 +582,39 @@ async function check(browser, platform, width, height, shots = '') {
     })), 'four usable non-overlapping navigation targets')
   }
   if (!shots) await checkTabs(['首页', '节点', '订阅', '更多'])
+  if (process.env.LUMA_COMMUNITY_TEST) {
+    if (android) await go('preferences')
+    else await viaMore('#help')
+    assert.equal(await page.isVisible('#updater'), android)
+    assert(!await page.evaluate(() => window.calls.some(op => ['autoCheck', 'checkUpdate', 'downloadUpdate', 'openSupport'].includes(op))))
+    if (android) {
+      assert(await page.isHidden('#customChannel'))
+      await page.click('#autoUpdate')
+      await page.waitForSelector('#autoUpdate[aria-checked=true]')
+      await page.click('#autoUpdate')
+      await page.waitForSelector('#autoUpdate[aria-checked=false]')
+      await page.click('#checkUpdate')
+      await page.click('#downloadUpdate')
+      assert(await page.isHidden('#installUpdate'))
+      await page.click('#saveUpdate')
+      await page.waitForFunction(() => document.querySelector('#updateStatus').textContent.includes('已保存 APK'))
+      assert(await page.isHidden('#saveUpdate'))
+    }
+    await page.click('#supportProject')
+    await page.waitForSelector('#supportDialog[open]')
+    assert.equal(await page.inputValue('#supportAddress'), 'https://github.com/changfengoss/clash-luma/blob/main/SPONSORS.md')
+    assert(!await page.evaluate(() => window.calls.includes('openSupport')))
+    assert(await page.evaluate(() => document.querySelector('#supportDialog').scrollWidth <= document.querySelector('#supportDialog').clientWidth))
+    await page.click('#openSupport')
+    await page.waitForFunction(() => window.calls.includes('openSupport'))
+    await page.click('#supportDialog [data-dismiss]')
+    assert(await page.isHidden('#supportDialog'))
+    assert.deepEqual(errors, [])
+    assert.deepEqual(await page.evaluate(() => window.unhandled), [])
+    await page.close()
+    console.log(platform, width, 'community controls and sponsorship OK')
+    return
+  }
   if (process.env.LUMA_LANGUAGE_TEST) {
     const openLanguage = async (selected) => {
       await page.click('#moreButton')

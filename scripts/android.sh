@@ -5,13 +5,15 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 : "${ANDROID_HOME:?Set ANDROID_HOME to the Android SDK directory}"
+community=false
 beta=false
 store=false
 case "${1:-}" in
     "") ;;
     --beta-apk) beta=true; LUMA_PACKAGE_ID=app.luma.client.beta ;;
+    --community) community=true; LUMA_PACKAGE_ID=app.luma.client.community ;;
     --bundle) store=true ;;
-    *) echo "Usage: scripts/android.sh [--bundle|--beta-apk]" >&2; exit 2 ;;
+    *) echo "Usage: scripts/android.sh [--bundle|--beta-apk|--community]" >&2; exit 2 ;;
 esac
 # Both builds use bundletool for packaging. Only the Play AAB is a store build.
 bundle=false
@@ -30,15 +32,17 @@ trap 'rm -rf -- "$work"' EXIT
 aar="${MOBILE_AAR:-$PWD/android/app/libs/mobile.aar}"
 if [[ -z "${MOBILE_AAR:-}" ]]; then
     go install golang.org/x/mobile/cmd/gobind golang.org/x/mobile/cmd/gomobile
-    gomobile bind -target=android/arm64,android/arm,android/amd64 -androidapi 26 -ldflags="-s -w -extldflags=-Wl,-z,max-page-size=16384" -o "$aar" ./mobile
+    bash scripts/bind-mobile.sh android "$aar"
 fi
 unzip -q "$aar" 'classes.jar' 'jni/*' -d "$work"
 mv "$work/jni" "$work/lib"
 aapt2 compile --dir "$src/res" -o "$work/res.zip"
-printf 'package app.luma.client; final class BuildPolicy { static final boolean STORE = %s; }\n' "$store" > "$work/BuildPolicy.java"
+printf 'package app.luma.client; final class BuildPolicy { static final boolean STORE = %s; static final boolean COMMUNITY = %s; }\n' "$store" "$community" > "$work/BuildPolicy.java"
 flags=()
 if [[ $bundle == true ]]; then
     flags+=(--proto-format)
+fi
+if [[ $bundle == true || $community == true ]]; then
     if [[ -n "${LUMA_PACKAGE_ID:-}" ]]; then
         [[ "$LUMA_PACKAGE_ID" =~ ^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$ ]] || exit 3
         flags+=(--rename-manifest-package "$LUMA_PACKAGE_ID")
@@ -61,7 +65,7 @@ mkdir "$work/classes"
 javac --release 8 -encoding UTF-8 -cp "$platform:$work/classes.jar" -d "$work/classes" "$src"/java/app/luma/client/*.java "$work/BuildPolicy.java" "$work/generated/app/luma/client/R.java"
 jar cf "$work/app.jar" -C "$work/classes" .
 d8 --min-api 26 --lib "$platform" --output "$work" "$work/app.jar" "$work/classes.jar"
-if [[ $store == false && ! -f build/debug.jks ]]; then
+if [[ $store == false && $community == false && ! -f build/debug.jks ]]; then
     keytool -genkeypair -keystore build/debug.jks -storepass android -keypass android \
         -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 3650 -dname 'CN=Android Debug,O=Android,C=US'
 fi
@@ -98,6 +102,11 @@ package_apk() {
     cp "$work/base.apk" "$work/$target.apk"
     (cd "$work" && zip -q -r "$target.apk" classes.dex "$@")
     zipalign -P 16 -f 4 "$work/$target.apk" "$work/$target-aligned.apk"
+    if [[ $community == true ]]; then
+        zipalign -c -P 16 4 "$work/$target-aligned.apk"
+        mv "$work/$target-aligned.apk" build/Luma-Android-community-unsigned.apk
+        exit 0
+    fi
     apksigner sign --ks build/debug.jks --ks-pass pass:android --out "$out" "$work/$target-aligned.apk"
     apksigner verify --verbose "$out"
     zipalign -c -P 16 4 "$out"
@@ -106,5 +115,5 @@ package_apk() {
 for abi in arm64-v8a armeabi-v7a x86_64; do
     test -s "$work/lib/$abi/libgojni.so" || { echo "Missing ABI: $abi" >&2; exit 1; }
 done
-package_apk arm64 lib/arm64-v8a
+if [[ $community != true ]]; then package_apk arm64 lib/arm64-v8a; fi
 package_apk universal lib/arm64-v8a lib/armeabi-v7a lib/x86_64

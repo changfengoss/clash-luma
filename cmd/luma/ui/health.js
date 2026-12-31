@@ -159,7 +159,7 @@ function createHealthPanel() {
     const stats = session(s)
     const types = Array.from(new Set(failures(s).map(category))).sort()
     return [
-      'Luma 1.1.0-beta.28 (45) · mihomo ' + version,
+      'Luma 1.1.0-beta.29 (46) · mihomo ' + version,
       'platform=' + os + ' store=' + !!s.store,
       'running=' + !!s.running + ' mode=' + mode + ' vpn=' + !!s.vpn,
       ...(s.desktop ? ['proxyCheck=' + proxyStatus(s)] : []),

@@ -36,7 +36,7 @@ const LumaLegal = {
     privacyBody: [
       [
         '适用范围',
-        '本说明适用于 Luma 移动端 1.1.0-beta.28。Luma 是使用自有配置的网络客户端，不提供代理节点，无需创建账号。',
+        '本说明适用于 Luma 移动端 1.1.0-beta.29。Luma 是使用自有配置的网络客户端，不提供代理节点，无需创建账号。',
       ],
       [
         'VPN 与网络数据',
@@ -49,6 +49,10 @@ const LumaLegal = {
       [
         '由你选择的服务',
         'iOS 和 Google Play 版阻止内核的直连及直连回退。独立 Android 兼容版可按规则直连。DNS、订阅请求、排除的应用和断开后的流量可能走系统网络。节点、DNS 及订阅提供方会收到完成请求所需的流量、地址和可能包含凭证的订阅链接，并可能看到 IP 或域名。Android 的订阅、规则更新和健康检查可在后台执行。定时下载可设置为仅使用系统标记的非计费网络。iOS 在本机加密保存多份配置，订阅仅在断开 VPN 后手动更新。请审查提供方的政策。加密 DNS 预填 Cloudflare，可自定义。加密隧道无法替代 HTTPS。',
+      ],
+      [
+        '社区版更新与自愿支持',
+        'Android 社区版仅在手动检查或开启每日提醒后访问 GitHub 获取公开版本。下载由你确认。打开赞助说明会在外部浏览器访问 GitHub。服务方可见网络地址，不上传配置、节点或设备标识。',
       ],
       [
         '可选操作',
@@ -126,7 +130,7 @@ const LumaLegal = {
     privacyBody: [
       [
         'Scope',
-        'This notice covers Luma mobile 1.1.0-beta.28. Luma is a client for your own configurations. It does not supply servers or require an account.',
+        'This notice covers Luma mobile 1.1.0-beta.29. Luma is a client for your own configurations. It does not supply servers or require an account.',
       ],
       [
         'VPN traffic',
@@ -139,6 +143,10 @@ const LumaLegal = {
       [
         'Providers you choose',
         'iOS and Google Play builds block direct routes and direct fallback in the core. Standalone Android builds can use direct routes. DNS, subscription requests, excluded apps and traffic after disconnection may use the system network. Your node, DNS and subscription providers receive the traffic, addresses and subscription credentials needed for your requests and may see IP addresses or domain names. Android can update subscriptions and rules and run health checks in the background. Scheduled downloads can be limited to networks Android marks as unmetered. iOS encrypts multiple profiles locally and supports manual subscription updates while disconnected. Review provider policies. You can replace the suggested Cloudflare encrypted DNS address. Use HTTPS even inside an encrypted tunnel.',
+      ],
+      [
+        'Community updates and voluntary support',
+        'The community APK checks public releases on GitHub only on request or with daily checks enabled. Downloads require confirmation. The support guide opens GitHub in your browser. GitHub can see the network address. Luma sends no profiles, nodes or device identifiers.',
       ],
       [
         'Optional features',

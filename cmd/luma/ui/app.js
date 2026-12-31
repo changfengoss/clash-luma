@@ -1,6 +1,7 @@
 'use strict'
 const $ = (id) => document.getElementById(id)
 const paths = {
+  heart: 'M20.8 4.8a5.5 5.5 0 0 0-7.8 0L12 5.9l-1.1-1.1a5.5 5.5 0 1 0-7.8 7.8L12 21.5l8.8-8.9a5.5 5.5 0 0 0 0-7.8Z',
   folder: 'M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
   folderPlus: 'M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM12 10v7m-3.5-3.5h7',
   pin: 'M14 3l7 7-4 1-4 5-1 3-7-7 3-1 5-4zM8 16l-5 5',
@@ -65,6 +66,9 @@ document.querySelectorAll('[data-i]').forEach((i) => icon(i, i.dataset.i))
 // Native bridges return data, never executable configuration text.
 const ios = window.webkit?.messageHandlers?.luma
 const android = window.LumaNative
+const communityAPK = android?.communityBuild?.() === true
+const githubChannel = 'https://api.github.com/repos/changfengoss/clash-luma/releases'
+const canUpdate = (s) => !!s && !s.store && (communityAPK || (s.desktop && !s.vpn))
 let key = ''
 if (!ios && !android) {
   key = location.hash.slice(1) || sessionStorage.getItem('key') || ''
@@ -91,7 +95,7 @@ async function call(action, params = {}) {
       const timer = setTimeout(() => {
         pending.delete(id)
         reject(Error(t('操作超时，请检查 VPN 状态')))
-      }, 90000)
+      }, ['downloadUpdate','saveUpdate','checkUpdate','autoCheck'].includes(action) ? 600000 : 90000)
       pending.set(id, (text) => {
         clearTimeout(timer)
         resolve(text)
@@ -478,9 +482,10 @@ function show(s, sample = false) {
       : '只接管进入 TUN 或 VPN 的常规 DNS 查询。',
   )
   $('login').hidden = s.vpn
-  $('updater').hidden = s.vpn
+  $('updater').hidden = !canUpdate(s)
+  $('customChannel').hidden = communityAPK
   const linuxDesktop = s.platform === 'linux' && s.desktop
-  if (s.desktop && !s.vpn && !updateTimer) {
+  if (canUpdate(s) && !updateTimer) {
     updateTimer = setTimeout(checkSavedChannel, 6000)
   }
   $('serviceCard').hidden = !s.desktop
@@ -664,7 +669,7 @@ function show(s, sample = false) {
         ? '已为 ' + count + ' 份订阅开启 · 仅在 Luma 运行时更新'
         : '前往订阅管理，按订阅设置更新间隔',
     )
-    text('buildInfo', '1.1.0-beta.28 (45) · mihomo ' + s.version)
+    text('buildInfo', '1.1.0-beta.29 (46) · mihomo ' + s.version)
   }
   if (!limited || (ios && !single && page === 'streams')) loadActivity()
   if (profileMenu.open && (page !== 'config' || single || editing || (limited && live)))
@@ -2149,9 +2154,9 @@ function navigate(next) {
   }
   if (next === 'preferences' && !state.vpn) {
     loadLogin()
-    updateApp('updateInfo')
     if (state.desktop) readService()
   }
+  if (next === 'preferences' && canUpdate(state)) updateApp('updateInfo')
   for (const b of pages) $(b.dataset.page).hidden = page !== b.dataset.page
   markPage()
   show(state)
@@ -2638,6 +2643,19 @@ async function loadLogin(toggle = false) {
 }
 $('login').onclick = () => loadLogin(true)
 $('showSubs').onclick = () => navigate('config')
+$('supportProject').onclick = () => $('supportDialog').showModal()
+$('openSupport').onclick = () => call('openSupport').catch((e) => toast(e.message))
+$('copySupport').onclick = async () => {
+  const input = $('supportAddress')
+  try {
+    if (!navigator.clipboard?.writeText) throw Error()
+    await navigator.clipboard.writeText(input.value)
+  } catch {
+    input.select()
+    if (!document.execCommand('copy')) return toast(t('请选择并复制链接'))
+  }
+  toast(t('已复制链接'))
+}
 $('aboutHelp').onclick = () => $('guide').showModal()
 window.addEventListener('focus', () => {
   if (page === 'preferences' && !state?.vpn) loadLogin()
@@ -3173,20 +3191,27 @@ let updateVersion = '',
   updateTimer,
   verifiedChannel = ''
 function autoSwitch(enabled) {
+  $('updateURL').readOnly = enabled
+  $('updateURL').title = enabled ? t('请先关闭自动检查再修改更新源') : ''
+  const official = $('updateURL').value.trim() === githubChannel
+  text('channelLabel', official ? 'GitHub Releases' : '自定义更新源')
   $('autoUpdate').setAttribute('aria-checked', String(enabled))
-  $('autoUpdate').disabled = !enabled && (!verifiedChannel || verifiedChannel !== $('updateURL').value.trim())
+  $('autoUpdate').disabled = !enabled && !official && (!verifiedChannel || verifiedChannel !== $('updateURL').value.trim())
   if (language === 'en') {
     $('autoUpdateLabel').firstChild.textContent = 'Check for updates daily'
-    $('autoUpdateLabel').lastElementChild.textContent = 'Verify a channel first. Notify only.'
+    $('autoUpdateLabel').lastElementChild.textContent = 'Only while in use. No automatic download or installation.'
   }
 }
 async function checkSavedChannel() {
   try {
-    if (!state?.desktop || document.hidden || updatePending) return
+    if (!canUpdate(state) || document.hidden || updatePending || (communityAPK && !authorized)) return
+    if (!updateInitialized) await updateApp('updateInfo')
+    if (!updateInitialized || updatePending || $('autoUpdate').getAttribute('aria-checked') !== 'true') return
     const result = await call('autoCheck')
     if (result.checked && result.available) {
       toast((language === 'en' ? 'New version available · ' : '有可用更新 · ') + result.version)
-      if (updatePending || $('updateURL').value.trim() !== verifiedChannel) return
+      if (updatePending || $('updateURL').value.trim() !== verifiedChannel || updateVersion === result.version) return
+      $('saveUpdate').hidden = $('installUpdate').hidden = $('openUpdates').hidden = true
       updateVersion = result.version
       text('updateStatus', '发现新版本 ' + result.version + ' · 已验证发布签名')
       $('downloadUpdate').hidden = false
@@ -3202,6 +3227,7 @@ $('autoUpdate').onclick = async () => {
   $('autoUpdate').disabled = true
   try {
     const result = await call(enabled ? 'autoDisable' : 'autoEnable', { value: $('updateURL').value.trim() })
+    if (result.auto) verifiedChannel = $('updateURL').value.trim()
     autoSwitch(!!result.auto)
   } catch (e) {
     autoSwitch(enabled)
@@ -3213,9 +3239,12 @@ async function updateApp(action) {
   const source = $('updateURL').value.trim()
   if (action === 'updateInfo' && updateInitialized) return
   updatePending = true
-  for (const id of ['checkUpdate', 'downloadUpdate', 'updateURL']) $(id).disabled = true
+  for (const id of ['checkUpdate', 'downloadUpdate', 'updateURL', 'autoUpdate','defaultChannel','saveUpdate']) $(id).disabled = true
   if (action === 'checkUpdate' || action === 'installUpdate') $('installUpdate').hidden = true
-  if (action === 'checkUpdate') text('updateStatus', '正在验证更新清单…')
+  if (action === 'checkUpdate') {
+    $('saveUpdate').hidden = $('openUpdates').hidden = true
+    text('updateStatus', '正在验证更新清单…')
+  }
   if (action === 'downloadUpdate') text('updateStatus', '正在下载并校验安装包…')
   try {
     const result = await call(action, {
@@ -3223,9 +3252,21 @@ async function updateApp(action) {
       id: updateVersion,
       enabled: action === 'installUpdate',
     })
+    if (action === 'resetUpdateURL') {
+      $('updateURL').value = result.url
+      verifiedChannel = ''
+      autoSwitch(false)
+      $('customChannel').open = false
+      $('updateURL').oninput()
+    }
     if (action === 'updateInfo') {
       updateInitialized = true
-      verifiedChannel = $('updateURL').value = result.url || ''
+      $('updateURL').value = result.url || githubChannel
+      verifiedChannel = result.verified ? result.url : ''
+      if ($('updateURL').value !== githubChannel) {
+        $('customChannel').open = true
+        text('updateStatus', '自定义更新源需先手动验证。')
+      }
       autoSwitch(!!result.auto)
     }
     if (action === 'checkUpdate') {
@@ -3241,8 +3282,18 @@ async function updateApp(action) {
           : '已验证更新清单，当前没有可用的新版本',
       )
     }
+    if (action === 'saveUpdate' && result.saved) {
+      $('saveUpdate').hidden = true
+      text('updateStatus', '已保存 APK。请在文件管理器中打开并确认安装。')
+    }
     if (action === 'downloadUpdate') {
       $('downloadUpdate').hidden = true
+      if (communityAPK) {
+        if (!result.verified) throw Error(t('请重新下载并验证安装包'))
+        $('saveUpdate').hidden = false
+        text('updateStatus', '签名与当前应用一致。保存后请在文件管理器中安装。')
+        return
+      }
       $('openUpdates').hidden = false
       $('installUpdate').hidden = !result.installer
       text(
@@ -3257,7 +3308,8 @@ async function updateApp(action) {
     $('downloadUpdate').hidden = true
   } finally {
     updatePending = false
-    for (const id of ['checkUpdate', 'downloadUpdate', 'updateURL']) $(id).disabled = false
+    for (const id of ['checkUpdate', 'downloadUpdate', 'updateURL','defaultChannel','saveUpdate']) $(id).disabled = false
+    autoSwitch($('autoUpdate').getAttribute('aria-checked') === 'true')
   }
 }
 $('installUpdate').onclick = () => {
@@ -3279,7 +3331,10 @@ $('confirmInstall').onclick = () => {
   $('installDialog').close()
   updateApp('installUpdate')
 }
+$('defaultChannel').onclick = () => updateApp('resetUpdateURL')
+$('saveUpdate').onclick = () => updateApp('saveUpdate')
 $('updateURL').oninput = () => {
+  text('updateStatus', $('updateURL').value.trim() === githubChannel ? '仅在检查时访问 GitHub。安装前会验证签名和文件。' : '自定义更新源需先手动验证。')
   autoSwitch($('autoUpdate').getAttribute('aria-checked') === 'true')
   $('installUpdate').hidden = true
   $('downloadUpdate').hidden = true
@@ -4291,7 +4346,7 @@ function enterApp() {
   })
   arrangeNavigation()
   compactNav.addEventListener('change', arrangeNavigation)
-  if (ios) $('privacyLinks').before($('refreshLine'))
+  if (ios) $('privacyLinks').before($('refreshLine'), $('supportProject'))
   if (mobileApp) {
     changeRefresh()
     text('guideImport', '1. 点「导入配置」，粘贴订阅或节点，也可扫码、选图或导入文件。')

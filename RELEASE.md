@@ -1,8 +1,58 @@
 # Luma 发行操作指南
 
-本轮从 1.1.0-beta.27（44）升级到 1.1.0-beta.28（45）。本次仅运行构建和测试。内测包、正式签名、商店审核和公开下载分别管理。公证和时间戳会联系对应服务，GitHub 写入仅在下述手动操作中发生。
+本轮从 1.1.0-beta.28（45）升级到 1.1.0-beta.29（46）。本次仅运行构建和测试。内测包、正式签名、商店审核和公开下载分别管理。公证和时间戳会联系对应服务，GitHub 写入仅在下述手动操作中发生。
 
-## Beta 28 · GitHub Actions
+## Beta 29 · GitHub 社区版
+
+主分支构建只用于验证。首次对外发布前需要确定长期密钥、证书及公开身份，完成每个平台的安装、升级和卸载验收。iOS 保留完整 VPN 功能，通过[个人构建](IOS.md)安装。社区发布不使用商店账号或收款渠道，详见[支持说明](SPONSORS.md)。
+
+| 平台 | 文件（省略 Luma 和版本前缀） | 安装与升级 |
+| --- | --- | --- |
+| Windows x64 | Windows-x64-Setup.exe、Windows-x64.zip | 运行安装向导或退出后解压 |
+| macOS Intel 和 Apple 芯片 | macOS-universal.dmg、macOS-universal.zip | 挂载镜像，将应用拖入应用程序目录 |
+| Linux x64 | Linux-x64.deb、Linux-x64.tar.gz | 由系统安装 DEB 或手动解压 |
+| Android 8 及以上 | Android-universal.apk | 三种 ABI，包名 app.luma.client.community。由文件管理器打开并确认安装 |
+
+下载后请核对官方页面上的 SHA256SUMS.txt。macOS 可用 `shasum -a 256 文件名`，Linux 用 `sha256sum 文件名`，Windows 用 `Get-FileHash 文件名 -Algorithm SHA256`。核对系统提示的发布者。预览构建可能仅有临时签名，系统阻止安装时请停止，勿关闭安全防护。发行清单签名独立于系统签名。应用内检查和下载方法见[应用更新](GUIDE.md#应用更新桌面和-android-社区版)。
+
+### 发布者准备
+
+- 在隔离环境保管独立的 Android 长期签名密钥和更新清单 Ed25519 私钥。不要放入仓库、软件包、CI 缓存或日志。证书主体会公开，请检查身份信息。只在第一次确定身份时生成密钥，妥善离线备份。升级需沿用原密钥。
+- 在构建前，把 Android 证书 SHA-256（64 位小写十六进制，不含冒号）写入 release.json 的 androidCertificateSHA256 并复核提交。留空时拒绝分发。可用 `keytool -exportcert -keystore "$LUMA_APK_KEYSTORE" -alias "$LUMA_APK_ALIAS" | openssl dgst -sha256` 核对，先确认导出成功。请勿使用调试证书或临时 CI 密钥。
+- 更新私钥必须对应 internal/release/verify.pub。用 `openssl pkey -in "$LUMA_SIGNING_KEY" -pubout | diff - internal/release/verify.pub` 核验。若没有对应私钥，须在首发前重新确定信任根并重新构建所有客户端，已安装旧公钥的客户端无法验证新公钥签发的清单。
+- 使用受信任、干净且相同的源码提交。在每台主机上运行版本和源码检查，参照[构建工作流](.github/workflows/build.yml)准备依赖。普通 CI 不接触正式私钥。打包前自行核对系统签名、证书、平台验收与隐私，包括可执行文件、安装向导和镜像。预览构建不等同于已完成发布者签名和公证。
+
+### 在本地组装候选目录
+
+以下命令用于 Beta 和 RC。所有路径从仓库根目录开始。输出目录须为新目录。
+
+```sh
+# Ubuntu x64，需要 Go、NSIS、dpkg-deb
+bash scripts/desktop.sh windows
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -buildvcs=false -ldflags="-s -w" -o build/luma ./cmd/luma
+python3 scripts/package.py build/win-linux --desktop windows --installers --linux --deb
+
+# macOS，需要 Xcode 和 hdiutil
+bash scripts/desktop.sh macos
+python3 scripts/package.py build/mac-only --desktop macos --installers
+
+# 配置好 JDK、Go mobile、Android SDK 和 NDK 的构建机
+bash scripts/android.sh --community
+python3 scripts/community.py check-apk build/Luma-Android-community-unsigned.apk
+```
+
+将上述两个目录和未签名 APK 通过可信渠道带到装有 OpenSSL 3、JDK、dpkg-deb 和 Android SDK Build Tools 36.0.0 的隔离机器。在环境中设置 ANDROID_HOME、LUMA_APK_KEYSTORE、LUMA_APK_ALIAS、LUMA_APK_STORE_PASS、LUMA_APK_KEY_PASS 和 LUMA_SIGNING_KEY。用安全输入或密钥管理工具注入密码，关闭命令跟踪。稳定版须先执行下文已签名桌面稳定版流程，并将三个桌面参数都指向同一个包含 Linux 的已验收输出目录。
+
+```sh
+python3 scripts/community.py assemble --windows build/win-linux --linux build/win-linux \
+  --macos build/mac-only --apk build/Luma-Android-community-unsigned.apk --out build/community
+python3 scripts/release.py verify-feed build/community
+(cd build/community && sha256sum -c SHA256SUMS.txt && sha256sum SHA256SUMS.txt)
+```
+
+输出共十个文件。组装会对比源码，检查包内容和敏感路径，签署并验证 APK 与 latest.json。签名清单覆盖七个分发文件。请在人工复核所有文件、证书和安装结果后保存本地校验文件的摘要。只有决定发行时才执行下文的标签和草稿步骤。保留草稿中完全相同的源码 ZIP，上传七个分发文件和 latest.json，替换 SHA256SUMS.txt。发布时提交刚才核验的校验文件摘要。禁止上传整个工作目录、密钥、调试包或验收记录。
+
+## GitHub Actions
 
 ### 日常构建
 
@@ -14,7 +64,7 @@
 | Windows | 原生 x64 编译和桌面测试。安装向导和 ZIP 在 Ubuntu 上用交叉编译和 NSIS 生成 |
 | macOS | Intel 与 Apple 芯片通用版本、临时签名、ZIP 和 DMG |
 | Linux | x64 可执行文件、systemd 单元、tar.gz、DEB 与包内文件核验 |
-| Android | 一次构建三个 ABI，复用同一份 AAR，检查调试 APK、隔离测试 APK、未签名 Play AAB 和两种线路策略 |
+| Android | 一次构建三个 ABI，复用同一份 AAR，检查调试 APK、隔离测试 APK、未签名 Play AAB、未签名社区 APK 和两种线路策略 |
 | iOS | 未签名设备构建，检查主应用、Packet Tunnel、小组件、本地化和隐私资源。不生成可安装 IPA |
 
 日常验证的桌面任务独立运行。macOS 使用 `bash scripts/desktop.sh macos` 和 `python3 scripts/package.py build/ci --desktop macos --installers`。Ubuntu 使用 `bash scripts/desktop.sh windows` 交叉编译后，在 Linux 包的命令中用 `--desktop windows --installers` 代替 `--without-desktop`。两者都会核对包内源码和应用资源。本地完整验收仍默认要求两套桌面文件。
@@ -30,7 +80,7 @@ Apple 平台默认使用 GitHub 标准 Intel Mac 运行器。若等待时间过�
 1. **演练**。选择 `plan`，其他字段留空。也可在干净的 Git 工作区执行 `python3 scripts/github_release.py plan`。它核对版本和源文件并生成临时源码包，显示预期标签、提交号以及源码版校验文件的 SHA-256，不创建标签或 Release。
 2. **准备标签**。仅在决定建立候选版本后，由维护者在经过验证的 main 提交上创建并推送与 `release.json` 完全一致的 `v<version>` 标签。工作流不会创建或移动标签。标签会公开，演练不需要它。
 3. **建立草稿**。从 main 选择 `draft`，在 confirmation 填写 `draft v<version>`，用实际版本替换占位符。工作流校验标签、main 和当前提交，重新调用五平台构建，再由专用任务上传源码 ZIP 和 SHA256SUMS.txt 到草稿。若已有对应版本，工作流拒绝覆盖。中断后先检查现有草稿。
-4. **检查下载内容**。Beta 和 RC 只允许源码与校验文件，公开后标为 Pre-release，不设为 Latest。稳定版可保留源码版，或按下节加入通过验收和签名的桌面文件。核对说明、版本、草稿中的完整文件列表及校验值。请对受信任的本地 `SHA256SUMS.txt` 运行 `shasum -a 256 SHA256SUMS.txt` 或 `sha256sum SHA256SUMS.txt`，源码版应与演练摘要一致。
+4. **检查下载内容**。Beta 和 RC 可选源码与校验文件，或上文完整的十个社区版文件，公开后标为 Pre-release，不设为 Latest。稳定版可保留源码版，或按下节加入通过验收和签名的桌面文件。核对说明、版本、草稿中的完整文件列表及校验值。请对受信任的本地 `SHA256SUMS.txt` 运行 `shasum -a 256 SHA256SUMS.txt` 或 `sha256sum SHA256SUMS.txt`，源码版应与演练摘要一致。
 5. **正式公开**。只有决定公开时才选择 `publish`，填写 `publish v<version>` 和上一步得到的 64 位小写十六进制摘要。工作流重新测试，从草稿逐个下载白名单内的文件，检查源代码、摘要、桌面签名清单及目标提交，并在发布前复核草稿的资产 ID。审阅至发布期间避免并发编辑草稿。如 main 已前移或草稿内容有误，停止发布，重新准备下一批次。
 
 ### 带签名的桌面稳定版
@@ -38,15 +88,15 @@ Apple 平台默认使用 GitHub 标准 Intel Mac 运行器。若等待时间过�
 完成下方原生签名、平台验收和 `release.py assemble`。如需同时包含 Linux，先在 Linux 运行器上单独准备并验收同一提交的 Linux 包。
 
 ```sh
-CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w" -o build/luma ./cmd/luma
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -buildvcs=false -ldflags="-s -w" -o build/luma ./cmd/luma
 python3 scripts/package.py build/linux-review --without-desktop --linux --deb
 ```
 
 确认安装、升级、卸载、TUN 服务和休眠恢复后，在使用 OpenSSL 3 和 dpkg-deb 的可信机器上为 `assemble` 增加 `--accepted-linux build/linux-review`。脚本会比较两份 Linux 包中的二进制和源码，将完整 Linux 文件对纳入签名清单。各平台的源码 ZIP 使用固定顺序、文件权限和时间戳，同一提交的文件必须一致。
 
-使用 `python3 scripts/release.py verify-feed build/desktop-public` 核对候选目录后，维护者可以向**同一个未公开草稿**添加目录中的已签名桌面文件及 latest.json，并用候选目录的 SHA256SUMS.txt 取代草稿原有的校验文件。须保留相同的源码 ZIP。发布时使用新校验文件的摘要。发布任务通过仓库中预置的验证公钥验证签名。桌面更新源另行启用。
+使用 `python3 scripts/release.py verify-feed build/desktop-public` 核对候选目录后，维护者可以向**同一个未公开草稿**添加目录中的已签名桌面文件及 latest.json，并用候选目录的 SHA256SUMS.txt 取代草稿原有的校验文件。须保留相同的源码 ZIP。发布时使用新校验文件的摘要。发布任务通过仓库中预置的验证公钥验证签名。桌面版默认使用 GitHub 作为更新源，每天自动检查需要用户主动开启。
 
-Google Play 和 TestFlight 仍使用下方独立签名和审核流程。GitHub 发布任务拒绝 APK、AAB、IPA、密钥、内部验收记录和未列出的文件。工作流不登录开发者账号，不上传商店，不修改地区。
+Google Play 和 TestFlight 仍使用下方独立签名和审核流程。GitHub 发布任务拒绝非社区版 APK、AAB、IPA、密钥、内部验收记录和未列出的文件。工作流不登录开发者账号，不上传商店，不修改地区。
 
 ## Beta 27 源码公开检查
 

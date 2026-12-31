@@ -73,4 +73,11 @@ func TestUpdateConsentAndDailyLimit(t *testing.T) {
 	if run("autoCheck", "").Auto {
 		t.Fatal("disable not persisted")
 	}
+	run("autoEnable", url+"?next")
+	run("resetUpdateURL", "")
+	restarted := New(s.root)
+	info, err := restarted("updateInfo", "", "")
+	if err != nil || info.(result).Auto || info.(result).Verified || info.(result).URL != GitHub {
+		t.Fatal("reset did not clear the saved channel and opt-in", info, err)
+	}
 }

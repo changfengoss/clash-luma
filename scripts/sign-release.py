@@ -1,4 +1,4 @@
-"""Sign a desktop feed offline with an Ed25519 PEM key, using OpenSSL 3."""
+"""Sign a desktop or community feed offline with an Ed25519 PEM key, using OpenSSL 3."""
 import argparse
 import base64
 import hashlib
@@ -8,6 +8,8 @@ import plistlib
 import subprocess
 import tempfile
 
+from artifacts import COMMUNITY_APK
+
 
 def b64(data):
     return base64.b64encode(data).decode("ascii")
@@ -16,7 +18,7 @@ def b64(data):
 root = Path(__file__).resolve().parent.parent
 
 
-def sign_feed(out, key):
+def sign_feed(out, key, community=False):
     if out in key.parents or root in key.parents:
         raise SystemExit("Store the private key away from the project and distribution directory")
     version = plistlib.loads((root / "desktop/Info.plist").read_bytes())["LumaVersion"]
@@ -32,6 +34,9 @@ def sign_feed(out, key):
         name = f"Luma-{version}-{target}"
         if (out / name).is_file():
             files[name] = hashlib.sha256((out / name).read_bytes()).hexdigest()
+    if community:
+        name = f"Luma-{version}-{COMMUNITY_APK}"
+        files[name] = hashlib.sha256((out / name).read_bytes()).hexdigest()
     payload = json.dumps(dict(version=version, files=files), sort_keys=True, separators=(",", ":")).encode()
     with tempfile.TemporaryDirectory() as tmp:
         data = Path(tmp) / "payload.json"

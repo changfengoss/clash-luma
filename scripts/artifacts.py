@@ -13,7 +13,7 @@ def source_inputs(root):
         ".github/workflows/build.yml", ".github/workflows/release.yml",
         ".github/ISSUE_TEMPLATE/bug.md", ".github/ISSUE_TEMPLATE/feature.md",
         "go.mod", "go.sum", "README.md", "LICENSE", "release.json", "RELEASE.md",
-        "GUIDE.md", "SECURITY.md", "CONTRIBUTING.md", "OPEN_SOURCE.md",
+        "GUIDE.md", "IOS.md", "SPONSORS.md", "SECURITY.md", "CONTRIBUTING.md", "OPEN_SOURCE.md",
         "cmd/luma/resource_windows_amd64.syso", "desktop/THIRD_PARTY_NOTICES.txt",
         "desktop/Luma.ico", "desktop/Luma.icns", "internal/engine/sample.yaml",
         "ios/project.yml", "ios/App/en.lproj/InfoPlist.strings",
@@ -59,6 +59,7 @@ def write_source(root, paths, archive):
             z.writestr(info, path.read_bytes())
 
 
+COMMUNITY_APK = "Android-universal.apk"
 LINUX = ("Linux-x64.deb", "Linux-x64.tar.gz")
 DESKTOP = {
     "windows": ("Windows-x64.zip", "Windows-x64-Setup.exe"),

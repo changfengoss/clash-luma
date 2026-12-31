@@ -591,7 +591,7 @@ func (e *Engine) do(r Request) (result any, err error) {
 			return e.dnsQuery(r)
 		case "diagnose":
 			return e.diagnose(r)
-		case "checkUpdate", "downloadUpdate", "updateInfo", "autoEnable", "autoDisable", "autoCheck", "updateFolder", "backupFolder":
+		case "openSupport", "resetUpdateURL", "checkUpdate", "downloadUpdate", "updateInfo", "autoEnable", "autoDisable", "autoCheck", "updateFolder", "backupFolder":
 			if e.updater == nil {
 				return nil, errors.New("请通过桌面端检查应用更新")
 			}

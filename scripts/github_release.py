@@ -10,7 +10,7 @@ import tempfile
 
 import release
 import version
-from artifacts import DESKTOP, LINUX, check, digest, filenames, verify_source, verify_sums, write_source
+from artifacts import COMMUNITY_APK, DESKTOP, LINUX, check, digest, filenames, verify_source, verify_sums, write_source
 from public_source import checked_sources
 
 REPO = "changfengoss/clash-luma"
@@ -62,8 +62,10 @@ def asset_policy(meta, names):
     check(len(found) == len(names), "Duplicate release asset")
     if found == base:
         return "source"
-    check("-" not in meta["version"], "Beta and RC releases are source-only")
     desktop = base | {"latest.json"} | set(filenames(meta, [n for pair in DESKTOP.values() for n in pair]))
+    if found == desktop | set(filenames(meta, [*LINUX, COMMUNITY_APK])):
+        return "community"
+    check("-" not in meta["version"], "Previews require source only or all four community platforms")
     check(found == desktop or found == desktop | set(filenames(meta, LINUX)),
           "Only a complete, signed desktop set may accompany the source")
     return "desktop"
@@ -99,6 +101,9 @@ def verify_downloads(meta, directory, source, reviewed_hash):
     if policy == "source":
         verify_sums(directory, [source.name])
     else:
+        if policy == "community":
+            from artifacts import verify_desktop_archives
+            verify_desktop_archives(ROOT, directory, f"Luma-{meta['version']}-", source)
         # Includes exact filenames, embedded source, all digests and the offline signature.
         release.verify_feed(directory, meta)
 
@@ -113,6 +118,9 @@ def apply(operation, meta, commit, source, reviewed_hash):
                  f"[Build guide / 构建指南](https://github.com/{REPO}/blob/{commit}/GUIDE.md) · "
                  f"[Licenses / 开源许可](https://github.com/{REPO}/blob/{commit}/OPEN_SOURCE.md)\n\n"
                  "Verify downloads against SHA256SUMS.txt. 请使用 SHA256SUMS.txt 校验下载文件。")
+        notes += ("\n\n[Downloads and verification / 下载与校验](https://github.com/" + REPO +
+                  "/blob/" + commit + "/RELEASE.md) · [Support Luma / 自愿支持](https://github.com/" +
+                  REPO + "/blob/" + commit + "/SPONSORS.md)")
         check_refs(tag, commit)
         cmd = ["gh", "release", "create", tag, "--repo", REPO, "--verify-tag", "--draft",
                "--target", commit, "--title", "Luma " + meta["version"], "--notes", notes]

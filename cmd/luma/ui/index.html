@@ -904,35 +904,51 @@
         <article class="updates" id="updater">
           <div class="cap">
             <h3>应用更新</h3>
-            <span class="muted">v1.1.0-beta.28</span>
+            <span class="muted">v1.1.0-beta.29</span>
           </div>
-          <small id="updateStatus" role="status">填入已发布的 HTTPS 清单地址，手动检查新版。</small>
-          <div class="line">
-            <input
-              type="url"
-              id="updateURL"
-              autocomplete="off"
-              spellcheck="false"
-              aria-label="更新清单地址"
-              placeholder="https://…/latest.json"
-            /><button id="checkUpdate" class="secondary">检查更新</button>
+          <div class="line channelLine">
+            <strong id="channelLabel">GitHub Releases</strong>
+            <button id="checkUpdate" class="secondary">检查更新</button>
           </div>
+          <small id="updateStatus" role="status">仅在检查时访问 GitHub。安装前会验证签名和文件。</small>
+          <details id="customChannel">
+            <summary>高级设置 · 更新源</summary>
+            <div class="line">
+              <input type="url" id="updateURL" autocomplete="off" spellcheck="false"
+                aria-label="更新清单地址" placeholder="https://…/latest.json" />
+              <button class="secondary" id="defaultChannel">恢复 GitHub</button>
+            </div>
+          </details>
           <button class="accessToggle settingItem" id="autoUpdate" type="button" role="switch" aria-checked="false" disabled>
-            <i data-i="refresh"></i><span id="autoUpdateLabel">每天自动检查新版<small>先验证更新源，仅提醒，不自动安装</small></span><b></b>
+            <i data-i="refresh"></i><span id="autoUpdateLabel">每天自动检查新版<small>仅在应用使用中检查，不自动下载或安装</small></span><b></b>
           </button>
           <button class="primary" id="downloadUpdate" hidden>下载并校验</button>
+          <button class="primary" id="saveUpdate" hidden>保存 APK</button>
           <button class="primary" id="installUpdate" hidden>退出并安装</button>
           <button class="secondary" id="openUpdates" hidden>打开下载目录</button>
+        </article>
+        <article class="settingsGroup">
+          <button type="button" class="settingItem" id="supportProject">
+            <i data-i="heart"></i><span>支持 Luma<small>赞助说明与参与方式 · 完全自愿</small></span><i data-i="right"></i>
+          </button>
         </article>
         <article class="settingsGroup aboutApp">
           <img src="mark.svg" alt="" />
           <div>
-            <strong id="productName">Luma Desktop</strong><small id="buildInfo">1.1.0-beta.28 (45)</small>
+            <strong id="productName">Luma Desktop</strong><small id="buildInfo">1.1.0-beta.29 (46)</small>
           </div>
           <button class="secondary" id="aboutHelp">使用说明</button>
         </article>
       </section>
     </main>
+    <dialog id="supportDialog">
+      <div class="cap"><h3>支持 Luma</h3><button class="icon" data-dismiss aria-label="关闭"><i data-i="close"></i></button></div>
+      <p>所有功能免费开放。欢迎反馈问题、完善翻译或贡献代码。目前未开通收款。</p>
+      <small>打开说明页会在浏览器中访问 GitHub。请勿在公开反馈中附上订阅或个人信息。</small>
+      <input id="supportAddress" readonly aria-label="项目支持链接" value="https://github.com/changfengoss/clash-luma/blob/main/SPONSORS.md" />
+      <div class="actions"><button class="secondary" id="copySupport">复制链接</button>
+      <button class="primary" id="openSupport">查看赞助说明</button></div>
+    </dialog>
     <dialog id="setEditor">
       <div class="cap">
         <h3 id="setTitle">添加规则集</h3>
@@ -1730,7 +1746,7 @@
         3. 在策略组中选择出口节点。全局模式请检查 GLOBAL 当前所选节点。测速会通过所选节点访问
         www.gstatic.com。
       </p>
-      <p class="muted">Luma · 1.1.0-beta.28 (45) · GPLv3</p>
+      <p class="muted">Luma · 1.1.0-beta.29 (46) · GPLv3</p>
       <div class="legalLinks" id="privacyLinks" hidden>
         <button class="link" data-legal="privacy"></button
         ><button class="link" data-legal="terms"></button

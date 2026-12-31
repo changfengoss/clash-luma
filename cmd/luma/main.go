@@ -175,6 +175,24 @@ func launch(path string, noOpen bool, lock *os.File, incoming string) error {
 	defer cancel()
 	updates := release.New(path)
 	e.AttachUpdates(func(action, source, version string) (any, error) {
+		if action == "openSupport" {
+			// Never accept an external URL or command line from the web panel.
+			const page = "https://github.com/changfengoss/clash-luma/blob/main/SPONSORS.md"
+			var cmd *exec.Cmd
+			switch runtime.GOOS {
+			case "windows":
+				cmd = exec.Command("rundll32.exe", "url.dll,FileProtocolHandler", page)
+			case "darwin":
+				cmd = exec.Command("/usr/bin/open", page)
+			default:
+				cmd = exec.Command("/usr/bin/xdg-open", page)
+			}
+			if cmd.Start() != nil {
+				return nil, fmt.Errorf("无法打开浏览器，请复制链接")
+			}
+			go cmd.Wait()
+			return struct{}{}, nil
+		}
 		result, err := updates(action, source, version)
 		if err == nil && action == "installUpdate" {
 			cancel()

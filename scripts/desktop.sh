@@ -10,7 +10,7 @@ case "$target" in
 esac
 if [[ "$target" != macos ]]; then
     mkdir -p "$out/windows"
-    GOOS=windows GOARCH=amd64 go build -ldflags="-s -w -H=windowsgui" -o "$out/windows/Luma.exe" ./cmd/luma
+    GOOS=windows GOARCH=amd64 go build -trimpath -buildvcs=false -ldflags="-s -w -H=windowsgui" -o "$out/windows/Luma.exe" ./cmd/luma
 fi
 if [[ "$target" == windows ]]; then
     exit 0
@@ -25,7 +25,7 @@ if [[ -z "$LIPO" ]]; then
     exit 1
 fi
 for arch in arm64 amd64; do
-    GOOS=darwin GOARCH="$arch" go build -ldflags="-s -w" -o "$out/slices/Luma-$arch" ./cmd/luma
+    GOOS=darwin GOARCH="$arch" go build -trimpath -buildvcs=false -ldflags="-s -w" -o "$out/slices/Luma-$arch" ./cmd/luma
 done
 "$LIPO" -create "$out/slices/Luma-arm64" "$out/slices/Luma-amd64" -output "$app/MacOS/Luma"
 chmod 755 "$out/macos/Luma.app" "$app" "$app/MacOS" "$app/Resources" "$app/MacOS/Luma"

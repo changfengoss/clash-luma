@@ -29,7 +29,7 @@ import org.json.JSONObject;
 import mobile.Mobile;
 
 public final class MainActivity extends Activity {
-    private static final int VPN = 11, FILE = 12, NOTIFICATIONS = 13, EXPORT = 14, IMPORT = 15, QR = 16;
+    private static final int VPN = 11, FILE = 12, NOTIFICATIONS = 13, EXPORT = 14, IMPORT = 15, QR = 16, SAVE_APK = 17;
     private String exporting;
     private volatile String imported;
     private volatile WebView web;
@@ -43,6 +43,8 @@ public final class MainActivity extends Activity {
     private final Runnable scanTimeout = () -> finishScan("{\"error\":\"扫码超时，请重试或选图\"}");
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
 
+    private final ExecutorService updates = Executors.newSingleThreadExecutor();
+    private final CommunityUpdate update = new CommunityUpdate();
     private boolean observingPower;
     private final BroadcastReceiver powerChanges = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) { sendPowerState(); }
@@ -350,6 +352,7 @@ public final class MainActivity extends Activity {
     }
 
     public final class Bridge {
+        @JavascriptInterface public boolean communityBuild() { return BuildPolicy.COMMUNITY; }
         @JavascriptInterface public boolean systemDark() { return MainActivity.this.systemDark(); }
         @JavascriptInterface public void appearance(boolean dark) {
             runOnUiThread(() -> applyAppearance(dark));
@@ -376,6 +379,28 @@ public final class MainActivity extends Activity {
                             return;
                         }
                         if (!Privacy.accepted(app)) { reply(id, "{\"error\":\"请先阅读并同意隐私说明\"}"); return; }
+                        if (op.equals("openSupport")) {
+                            runOnUiThread(() -> {
+                                try {
+                                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/changfengoss/clash-luma/blob/main/SPONSORS.md")));
+                                    reply(id, "{}");
+                                } catch (RuntimeException unavailable) { reply(id, "{\"error\":\"无法打开浏览器，请复制链接\"}"); }
+                            });
+                            return;
+                        }
+                        if (CommunityUpdate.handles(op)) {
+                            if (!BuildPolicy.COMMUNITY) { reply(id, "{\"error\":\"此版本不支持应用更新\"}"); return; }
+                            // Keep downloads off the VPN, profile and status request queue.
+                            updates.execute(() -> {
+                                if (!Privacy.accepted(app)) { reply(id, "{\"error\":\"请先阅读并同意隐私说明\"}"); return; }
+                                if (op.equals("saveUpdate")) {
+                                    runOnUiThread(() -> chooseUpdate(id));
+                                } else {
+                                    reply(id, update.execute(app, op, body));
+                                }
+                            });
+                            return;
+                        }
                         if (op.equals("addTile")) {
                             runOnUiThread(() -> requestQuickTile(id));
                             return;
@@ -470,6 +495,19 @@ public final class MainActivity extends Activity {
                     } catch (Exception e) { reply(id, "{\"error\":\"操作失败\"}"); }
                 });
             } catch (java.util.concurrent.RejectedExecutionException closed) { /* Activity closed. */ }
+        }
+    }
+
+    private void chooseUpdate(int id) {
+        if (choosing != 0) { reply(id, "{\"error\":\"请先完成文件选择\"}"); return; }
+        choosing = id;
+        try {
+            startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("application/vnd.android.package-archive").putExtra(Intent.EXTRA_TITLE,"Luma.apk"), SAVE_APK);
+        } catch (RuntimeException e) {
+            choosing = 0;
+            reply(id, "{\"error\":\"无法保存安装包\"}");
         }
     }
 
@@ -665,6 +703,11 @@ public final class MainActivity extends Activity {
             waiting = 0;
             if (result == RESULT_OK) service(id, true);
             else reply(id, "{\"error\":\"未获得 VPN 授权\"}");
+        } else if (code == SAVE_APK && choosing != 0 && BuildPolicy.COMMUNITY) {
+            int id = choosing;
+            choosing = 0;
+            if (result != RESULT_OK || data == null || data.getData() == null) { reply(id, "{\"cancelled\":true}"); return; }
+            updates.execute(() -> reply(id, update.save(this, data.getData())));
         } else if ((code == EXPORT || code == IMPORT) && choosing != 0) {
             int id = choosing;
             choosing = 0;
@@ -689,6 +732,7 @@ public final class MainActivity extends Activity {
 
     @Override public void onDestroy() {
         discardPanel();
+        updates.shutdown();
         worker.shutdown();
         super.onDestroy();
     }

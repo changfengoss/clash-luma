@@ -5101,3 +5101,14 @@ body:not(.mobile) #pickerList button:focus-visible { outline: 2px solid var(--pu
   .mobile #editor.guidedImport .cap:last-child { grid-column: 2 }
   .mobile .reviewCheck { padding-top: 8px }
 }
+
+/* Community distribution */
+.channelLine {justify-content: space-between; gap: 10px; align-items: center; flex-wrap: wrap}
+#customChannel summary {cursor:pointer; font-size:13px; color:var(--muted); padding:8px 0}
+#customChannel .line {gap:8px; margin-top:6px}
+#supportDialog {width:min(440px,calc(100% - 32px))}
+#supportDialog p {line-height:1.6; margin:12px 0}
+#supportDialog small {display:block; line-height:1.55}
+#supportDialog input {margin:16px 0;width:100%}
+#supportDialog .actions {display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px}
+#supportProject span, #autoUpdate span {min-width:0;overflow-wrap:anywhere}

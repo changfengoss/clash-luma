@@ -82,7 +82,7 @@ jobs:
       - name: Native Windows tests and GUI build
         run: |
           go test -count=1 ./internal/desktop ./internal/release
-          CGO_ENABLED=0 go build -ldflags="-s -w -H=windowsgui" -o build/Luma.exe ./cmd/luma
+          CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-s -w -H=windowsgui" -o build/Luma.exe ./cmd/luma
           test -s build/Luma.exe
 
   desktop:
@@ -100,6 +100,7 @@ jobs:
         run: |
           bash scripts/desktop.sh macos
           python3 scripts/package.py build/ci --desktop macos --installers
+          python3 scripts/community.py audit build/ci
           (cd build/ci && shasum -a 256 -c SHA256SUMS.txt)
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.event_name == 'workflow_dispatch' && inputs.keep_packages && github.ref == 'refs/heads/main'
@@ -130,9 +131,10 @@ jobs:
           bash scripts/desktop.sh windows
       - name: Check systemd units and package both platforms
         run: |
-          CGO_ENABLED=0 go build -ldflags="-s -w" -o build/luma ./cmd/luma
+          CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-s -w" -o build/luma ./cmd/luma
           bash scripts/test-linux-units.sh
           python3 scripts/package.py build/ci --desktop windows --installers --linux --deb
+          python3 scripts/community.py audit build/ci
           (cd build/ci && sha256sum --check SHA256SUMS.txt)
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.event_name == 'workflow_dispatch' && inputs.keep_packages && github.ref == 'refs/heads/main'
@@ -182,9 +184,12 @@ jobs:
           bash scripts/test-recovery.sh
           bash scripts/android.sh
           export MOBILE_AAR="$PWD/android/app/libs/mobile.aar"
+          bash scripts/android.sh --community
+          python3 scripts/community.py check-apk build/Luma-Android-community-unsigned.apk
           bash scripts/android.sh --bundle
           bash scripts/android.sh --beta-apk
           python3 scripts/package.py build/ci --without-desktop --android --beta-apk --bundle --verify-mobile
+          python3 scripts/community.py audit build/ci
           (cd build/ci && sha256sum --check SHA256SUMS.txt)
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.event_name == 'workflow_dispatch' && inputs.keep_packages && github.ref == 'refs/heads/main'
